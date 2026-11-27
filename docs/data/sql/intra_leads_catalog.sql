@@ -12,6 +12,14 @@ ALTER TABLE product_categories
 ALTER TABLE product_categories
     ADD COLUMN IF NOT EXISTS sort_order integer NOT NULL DEFAULT 0;
 
+ALTER TABLE product_categories
+    ADD COLUMN IF NOT EXISTS terms_text text;
+
+ALTER TABLE leads
+    ADD COLUMN IF NOT EXISTS product_category_id uuid REFERENCES product_categories (id) ON DELETE RESTRICT;
+
+CREATE INDEX IF NOT EXISTS ix_leads_product_category ON leads (product_category_id);
+
 UPDATE product_categories
 SET code = lower(regexp_replace(coalesce(name, 'category'), '[^a-zA-Z0-9]+', '_', 'g'))
 WHERE code IS NULL OR btrim(code) = '';

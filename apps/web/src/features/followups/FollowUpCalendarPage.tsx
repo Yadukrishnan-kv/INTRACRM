@@ -213,6 +213,7 @@ function AgendaItem({ item }: { item: FollowUp }) {
   const accent = item.status === 'completed' ? 'completed' : item.overdue ? 'overdue' : 'due';
   const customer = item.leadCustomerName ?? item.leadTitle ?? item.title;
   const company = item.leadTitle && item.leadTitle !== customer ? item.leadTitle : null;
+  const location = [item.leadCity, item.leadDistrict].filter(Boolean).join(', ') || null;
   const time = new Date(item.dueAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
   return (
     <div
@@ -227,6 +228,7 @@ function AgendaItem({ item }: { item: FollowUp }) {
       <div className="followups-agenda-main">
         <strong>{customer}</strong>
         {company ? <div className="muted small">{company}</div> : null}
+        {location ? <div className="muted small">{location}</div> : null}
         <div className="followups-agenda-meta small">
           <span>{time}</span>
           <Badge value={typeTitle(item.type)} tone="neutral" />

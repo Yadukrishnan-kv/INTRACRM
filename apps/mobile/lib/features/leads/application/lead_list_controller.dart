@@ -22,6 +22,15 @@ final leadCategoryOptionsProvider = FutureProvider<List<LeadCategoryOption>>((re
   );
 });
 
+/// Staff list for the Timeline page's "filter by employee" picker.
+final leadStaffOptionsProvider = FutureProvider<List<LeadStaffOption>>((ref) async {
+  final result = await ref.read(leadRepositoryProvider).lookups();
+  return result.when(
+    success: (value) => value.staff,
+    failure: (_) => const <LeadStaffOption>[],
+  );
+});
+
 final leadRepositoryProvider = Provider<LeadRepository>((ref) {
   return LeadRepositoryImpl(
     api: LeadApi(ref.watch(apiClientProvider)),

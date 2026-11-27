@@ -24,19 +24,25 @@ class LeadDto {
   const LeadDto({
     required this.id,
     required this.leadNumber,
-    required this.title,
     required this.lifecycleStatus,
     required this.version,
     required this.updatedAt,
+    this.title,
     this.customerName,
     this.primaryPhone,
     this.primaryEmail,
     this.city,
+    this.district,
     this.requirement,
+    this.note,
     this.sourceId,
     this.sourceName,
     this.categoryId,
     this.categoryName,
+    this.productCategoryId,
+    this.productCategoryName,
+    this.productCategoryTermsText,
+    this.productCategorySpecTemplate = const [],
     this.quality,
     this.estimatedValueMinor,
     this.currency = 'INR',
@@ -58,7 +64,7 @@ class LeadDto {
 
   final String id;
   final String leadNumber;
-  final String title;
+  final String? title;
   final String lifecycleStatus;
   final String? lostReasonName;
   final String? lostNotes;
@@ -67,11 +73,17 @@ class LeadDto {
   final String? primaryPhone;
   final String? primaryEmail;
   final String? city;
+  final String? district;
   final String? requirement;
+  final String? note;
   final String? sourceId;
   final String? sourceName;
   final String? categoryId;
   final String? categoryName;
+  final String? productCategoryId;
+  final String? productCategoryName;
+  final String? productCategoryTermsText;
+  final List<LeadCategorySpecRow> productCategorySpecTemplate;
   final String? quality;
   final int? estimatedValueMinor;
   final String currency;
@@ -93,17 +105,26 @@ class LeadDto {
     return LeadDto(
       id: json['id'] as String,
       leadNumber: json['leadNumber'] as String? ?? '',
-      title: json['title'] as String? ?? '',
+      title: json['title'] as String?,
       lifecycleStatus: json['lifecycleStatus'] as String? ?? 'open',
       customerName: json['customerName'] as String?,
       primaryPhone: json['primaryPhone'] as String?,
       primaryEmail: json['primaryEmail'] as String?,
       city: json['city'] as String?,
+      district: json['district'] as String?,
       requirement: json['requirement'] as String?,
+      note: json['note'] as String?,
       sourceId: json['sourceId'] as String?,
       sourceName: json['sourceName'] as String?,
       categoryId: json['categoryId'] as String?,
       categoryName: json['categoryName'] as String?,
+      productCategoryId: json['productCategoryId'] as String?,
+      productCategoryName: json['productCategoryName'] as String?,
+      productCategoryTermsText: json['productCategoryTermsText'] as String?,
+      productCategorySpecTemplate: [
+        for (final item in json['productCategorySpecTemplate'] as List? ?? const [])
+          if (item is Map<String, dynamic>) LeadCategorySpecRow.fromJson(item),
+      ],
       quality: json['quality'] as String?,
       estimatedValueMinor: _parseInt(json['estimatedValueMinor']),
       currency: json['currency'] as String? ?? 'INR',
@@ -142,11 +163,17 @@ class LeadDto {
       primaryPhone: primaryPhone,
       primaryEmail: primaryEmail,
       city: city,
+      district: district,
       requirement: requirement,
+      note: note,
       sourceId: sourceId,
       sourceName: sourceName,
       categoryId: categoryId,
       categoryName: categoryName,
+      productCategoryId: productCategoryId,
+      productCategoryName: productCategoryName,
+      productCategoryTermsText: productCategoryTermsText,
+      productCategorySpecTemplate: productCategorySpecTemplate,
       quality: quality,
       estimatedValueMinor: estimatedValueMinor,
       currency: currency,
@@ -179,11 +206,17 @@ class LeadDto {
       'primaryPhone': primaryPhone,
       'primaryEmail': primaryEmail,
       'city': city,
+      'district': district,
       'requirement': requirement,
+      'note': note,
       'sourceId': sourceId,
       'sourceName': sourceName,
       'categoryId': categoryId,
       'categoryName': categoryName,
+      'productCategoryId': productCategoryId,
+      'productCategoryName': productCategoryName,
+      'productCategoryTermsText': productCategoryTermsText,
+      'productCategorySpecTemplate': [for (final row in productCategorySpecTemplate) row.toJson()],
       'quality': quality,
       'estimatedValueMinor': estimatedValueMinor,
       'currency': currency,
@@ -290,6 +323,8 @@ class LeadFollowUpDto {
     this.leadNumber,
     this.leadTitle,
     this.leadCustomerName,
+    this.leadCity,
+    this.leadDistrict,
     this.leadPhone,
     this.overdue = false,
     this.rescheduleCount = 0,
@@ -312,6 +347,8 @@ class LeadFollowUpDto {
   final String? leadNumber;
   final String? leadTitle;
   final String? leadCustomerName;
+  final String? leadCity;
+  final String? leadDistrict;
   final String? leadPhone;
   final bool overdue;
   final int rescheduleCount;
@@ -336,6 +373,8 @@ class LeadFollowUpDto {
       leadNumber: json['leadNumber'] as String?,
       leadTitle: json['leadTitle'] as String?,
       leadCustomerName: json['leadCustomerName'] as String?,
+      leadCity: json['leadCity'] as String?,
+      leadDistrict: json['leadDistrict'] as String?,
       leadPhone: json['leadPhone'] as String?,
       overdue: json['overdue'] as bool? ?? false,
       rescheduleCount: json['rescheduleCount'] as int? ?? 0,
@@ -362,6 +401,8 @@ class LeadFollowUpDto {
       leadNumber: leadNumber,
       leadTitle: leadTitle,
       leadCustomerName: leadCustomerName,
+      leadCity: leadCity,
+      leadDistrict: leadDistrict,
       leadPhone: leadPhone,
       overdue: overdue,
       rescheduleCount: rescheduleCount,
@@ -388,6 +429,8 @@ class LeadFollowUpDto {
       'leadNumber': leadNumber,
       'leadTitle': leadTitle,
       'leadCustomerName': leadCustomerName,
+      'leadCity': leadCity,
+      'leadDistrict': leadDistrict,
       'leadPhone': leadPhone,
       'overdue': overdue,
       'rescheduleCount': rescheduleCount,
@@ -405,11 +448,13 @@ class LeadLookupsDto {
     required this.sources,
     required this.staff,
     this.categories = const [],
+    this.productCategories = const [],
   });
 
   final List<LeadQualityChoice> qualities;
   final List<LeadSourceOption> sources;
   final List<LeadCategoryOption> categories;
+  final List<LeadCategoryOption> productCategories;
   final List<LeadStaffOption> staff;
 
   factory LeadLookupsDto.fromJson(Map<String, dynamic> json) {
@@ -442,6 +487,15 @@ class LeadLookupsDto {
               name: item['name'] as String? ?? '',
             ),
       ],
+      productCategories: [
+        for (final item in json['productCategories'] as List? ?? const [])
+          if (item is Map<String, dynamic>)
+            LeadCategoryOption(
+              id: item['id'] as String,
+              code: item['code'] as String? ?? '',
+              name: item['name'] as String? ?? '',
+            ),
+      ],
       staff: [
         for (final item in json['staff'] as List? ?? const [])
           if (item is Map<String, dynamic>)
@@ -459,6 +513,7 @@ class LeadLookupsDto {
       qualities: qualities,
       sources: sources,
       categories: categories,
+      productCategories: productCategories,
       staff: staff,
     );
   }

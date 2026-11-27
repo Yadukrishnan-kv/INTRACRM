@@ -303,13 +303,70 @@ function CatalogForm({ kind }: { kind: CatalogKind }) {
           ) : null}
 
           {kind === 'categories' ? (
-            <SelectField
-              label="Parent category"
-              placeholder="None"
-              value={draft.parentId}
-              options={categoryOptions}
-              onValue={(v) => set({ parentId: v })}
-            />
+            <>
+              <SelectField
+                label="Parent category"
+                placeholder="None"
+                value={draft.parentId}
+                options={categoryOptions}
+                onValue={(v) => set({ parentId: v })}
+              />
+              <div className="span-2">
+                <TextArea
+                  label="Terms & Conditions"
+                  rows={8}
+                  value={draft.termsText}
+                  maxLength={4000}
+                  error={errors.termsText}
+                  hint="Shown automatically at the bottom of a quotation whenever it includes a product from this category."
+                  onValue={(v) => set({ termsText: v })}
+                />
+              </div>
+              <div className="span-2 field">
+                <span>Specification fields</span>
+                <small className="muted">
+                  Seeds a new quotation's "Product specification and technical details" when its lead belongs to this category (e.g. Mullion
+                  Thickness, Frame Size for Windows). Still freely editable per quotation.
+                </small>
+                {draft.specTemplate.map((row, i) => (
+                  <div key={i} className="sales-line-grid">
+                    <TextField
+                      label="Label"
+                      value={row.label}
+                      maxLength={80}
+                      onValue={(v) => set({ specTemplate: draft.specTemplate.map((r, k) => (k === i ? { ...r, label: v } : r)) })}
+                    />
+                    <TextField
+                      label="Value"
+                      value={row.value}
+                      maxLength={160}
+                      onValue={(v) => set({ specTemplate: draft.specTemplate.map((r, k) => (k === i ? { ...r, value: v } : r)) })}
+                    />
+                    <div className="field">
+                      <span>&nbsp;</span>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => set({ specTemplate: draft.specTemplate.filter((_, k) => k !== i) })}
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  </div>
+                ))}
+                {errors.specTemplate ? <small className="field-error">{errors.specTemplate}</small> : null}
+                <div>
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    disabled={draft.specTemplate.length >= 30}
+                    onClick={() => set({ specTemplate: [...draft.specTemplate, { label: '', value: '' }] })}
+                  >
+                    + Add row
+                  </button>
+                </div>
+              </div>
+            </>
           ) : null}
 
           {kind === 'warranty-periods' ? (

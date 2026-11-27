@@ -224,7 +224,7 @@ class _SiteVisitFormPageState extends ConsumerState<SiteVisitFormPage> {
               decoration: const InputDecoration(labelText: AppStrings.leads),
               items: [
                 for (final lead in leads)
-                  DropdownMenuItem(value: lead.id, child: Text('${lead.leadNumber} ${lead.title}')),
+                  DropdownMenuItem(value: lead.id, child: Text('${lead.leadNumber} ${lead.title ?? lead.customerName ?? ''}')),
               ],
               onChanged: (value) => setState(() => _leadId = value),
             ),

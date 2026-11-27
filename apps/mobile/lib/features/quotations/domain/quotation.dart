@@ -14,6 +14,7 @@ class QuotationItem {
     this.itemCode,
     this.width,
     this.height,
+    this.opening,
     this.unit = 'Nos',
     this.vendorPriceMinor,
     this.marginType,
@@ -34,6 +35,9 @@ class QuotationItem {
   final String? itemCode;
   final double? width;
   final double? height;
+
+  /// Door opening hand ('LH' or 'RH'). Mutually exclusive with width/height.
+  final String? opening;
   final String unit;
 
   /// Purchase (vendor) price per unit — internal.
@@ -49,8 +53,7 @@ class QuotationItem {
       if (itemCode != null && itemCode!.isNotEmpty) 'itemCode': itemCode,
       'description': description,
       'quantity': quantity,
-      'width': ?width,
-      'height': ?height,
+      if (opening != null) 'opening': opening else ...{'width': ?width, 'height': ?height},
       'unit': unit,
       'taxBps': taxBps,
       if (vendor) ...{
@@ -81,6 +84,7 @@ class QuotationItem {
       itemCode: json['itemCode'] as String?,
       width: (json['width'] as num?)?.toDouble(),
       height: (json['height'] as num?)?.toDouble(),
+      opening: json['opening'] as String?,
       unit: json['unit'] as String? ?? 'Nos',
       vendorPriceMinor: json['vendorPriceMinor'] as int?,
       marginType: json['marginType'] as String?,
@@ -260,6 +264,11 @@ class Quotation {
       status != QuotationStatuses.draft &&
       status != QuotationStatuses.won &&
       status != QuotationStatuses.lost;
+
+  /// Mirrors apps/api .../domain/quotation-types.ts canDownloadQuotationPdf:
+  /// the PDF is only offered once the quotation is approved or won.
+  bool get canDownloadPdf =>
+      status == QuotationStatuses.approved || status == QuotationStatuses.won;
   String get displayTitle => title?.trim().isNotEmpty == true ? title! : quotationNumber;
   String get totalLabel => '₹${(totalMinor / 100).toStringAsFixed(0)}';
   String get predictionLabel {
@@ -500,6 +509,8 @@ class QuotationProduct {
     this.sku,
     this.unitPriceMinor,
     this.currency = 'INR',
+    this.categoryId,
+    this.categoryTermsText,
   });
 
   final String id;
@@ -507,6 +518,8 @@ class QuotationProduct {
   final String? sku;
   final int? unitPriceMinor;
   final String currency;
+  final String? categoryId;
+  final String? categoryTermsText;
 
   String get label => sku == null || sku!.isEmpty ? name : '$sku · $name';
 
@@ -517,8 +530,52 @@ class QuotationProduct {
       sku: json['sku'] as String?,
       unitPriceMinor: json['unitPriceMinor'] as int?,
       currency: json['currency'] as String? ?? 'INR',
+      categoryId: json['categoryId'] as String?,
+      categoryTermsText: json['categoryTermsText'] as String?,
     );
   }
+}
+
+/// Distinct terms & conditions text driving this quotation: the selected lead's
+/// own product category comes first, followed by every product category
+/// represented among the given line product ids, each included once, in
+/// first-used order, joined with a blank line. Empty when nothing has terms set.
+String categoryTermsFromProductIds(
+  List<String?> productIds,
+  List<QuotationProduct> products, {
+  String? leadCategoryId,
+  String? leadCategoryTermsText,
+}) {
+  final seen = <String>{};
+  final blocks = <String>[];
+  void add(String? key, String? text) {
+    final trimmed = text?.trim();
+    if (trimmed == null || trimmed.isEmpty) {
+      return;
+    }
+    final dedupeKey = key ?? trimmed;
+    if (seen.contains(dedupeKey)) {
+      return;
+    }
+    seen.add(dedupeKey);
+    blocks.add(trimmed);
+  }
+
+  add(leadCategoryId, leadCategoryTermsText);
+  for (final productId in productIds) {
+    if (productId == null || productId.isEmpty) {
+      continue;
+    }
+    QuotationProduct? product;
+    for (final candidate in products) {
+      if (candidate.id == productId) {
+        product = candidate;
+        break;
+      }
+    }
+    add(product?.categoryId, product?.categoryTermsText);
+  }
+  return blocks.join('\n\n');
 }
 
 class QuotationTax {

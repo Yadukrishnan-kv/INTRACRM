@@ -199,7 +199,9 @@ export function LeadsPage() {
                 {lead.quality ? <Badge value={humanize(lead.quality)} tone={qualityTone(lead.quality)} /> : null}
               </div>
               <div className="muted small">
-                {[lead.sourceName, lead.city, lead.requirement ?? lead.title].filter(Boolean).join(' · ')}
+                {[lead.sourceName, [lead.city, lead.district].filter(Boolean).join(', '), lead.requirement ?? lead.title]
+                  .filter(Boolean)
+                  .join(' · ')}
               </div>
               <div className="list-row">
                 <span className="small">
@@ -240,11 +242,13 @@ export function LeadsPage() {
                 <tr key={lead.id} className="row-link" onClick={() => navigate(`/leads/${lead.id}`)}>
                   <td>
                     <Link to={`/leads/${lead.id}`} onClick={(e) => e.stopPropagation()}>
-                      {lead.title}
+                      {lead.title ?? lead.customerName ?? lead.leadNumber}
                     </Link>
                     <div className="muted small">
                       {lead.leadNumber}
-                      {lead.city ? ` · ${lead.city}` : ''}
+                      {[lead.city, lead.district].filter(Boolean).length
+                        ? ` · ${[lead.city, lead.district].filter(Boolean).join(', ')}`
+                        : ''}
                     </div>
                   </td>
                   <td>

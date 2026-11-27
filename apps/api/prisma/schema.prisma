@@ -577,15 +577,17 @@ model Lead {
   id                  String              @id @default(dbgenerated("app.uuid_v7()")) @db.Uuid
   tenantId            String              @map("tenant_id") @db.Uuid
   leadNumber          String              @map("lead_number")
-  title               String
+  title               String?
   customerName        String?             @map("customer_name")
   requirement         String?
+  note                String?
   contactId           String?             @map("contact_id") @db.Uuid
   accountId           String?             @map("account_id") @db.Uuid
   primaryPhone        String?             @map("primary_phone")
   primaryEmail        String?             @map("primary_email") @db.Citext
   sourceId            String?             @map("source_id") @db.Uuid
   categoryId          String?             @map("category_id") @db.Uuid
+  productCategoryId   String?             @map("product_category_id") @db.Uuid
   pipelineId          String              @map("pipeline_id") @db.Uuid
   stageId             String              @map("stage_id") @db.Uuid
   ownerMembershipId   String?             @map("owner_membership_id") @db.Uuid
@@ -620,6 +622,7 @@ model Lead {
   tenant      Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   source      LeadSource?      @relation(fields: [sourceId], references: [id], onDelete: Restrict)
   category    LeadCategory?    @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  productCategory ProductCategory? @relation("LeadProductCategory", fields: [productCategoryId], references: [id], onDelete: Restrict)
   pipeline    Pipeline         @relation(fields: [pipelineId], references: [id], onDelete: Restrict)
   stage       PipelineStage    @relation(fields: [stageId], references: [id], onDelete: Restrict)
   owner        Membership?       @relation("LeadOwner", fields: [ownerMembershipId], references: [id], onDelete: Restrict)
@@ -1054,7 +1057,9 @@ model ProductCategory {
   code      String
   name      String
   isActive  Boolean   @default(true) @map("is_active")
-  sortOrder Int       @default(0) @map("sort_order")
+  sortOrder    Int       @default(0) @map("sort_order")
+  termsText    String?   @map("terms_text")
+  specTemplate Json      @default("[]") @map("spec_template")
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
   createdBy String?   @map("created_by") @db.Uuid
@@ -1068,6 +1073,7 @@ model ProductCategory {
   children ProductCategory[] @relation("CategoryTree")
   products Product[]
   targets  Target[]
+  leads    Lead[]            @relation("LeadProductCategory")
 
   @@index([tenantId, code])
   @@map("product_categories")
@@ -1244,6 +1250,7 @@ model QuotationItem {
   itemCode       String?   @map("item_code")
   width          Float?
   height         Float?
+  opening        String?
   unit           String    @default("Nos")
   vendorPriceMinor BigInt? @map("vendor_price_minor")
   marginType     String?   @map("margin_type")

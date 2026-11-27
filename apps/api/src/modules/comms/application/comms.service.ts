@@ -300,8 +300,8 @@ export class CommsService {
     actor: AuthUser,
   ): Promise<Record<string, string>> {
     return {
-      customer_name: lead.customerName?.trim() || lead.title,
-      lead_title: lead.title,
+      customer_name: lead.customerName?.trim() || lead.title || lead.leadNumber,
+      lead_title: lead.title ?? '',
       lead_number: lead.leadNumber,
       staff_name: (await this.staffName(tenantId, actor.membershipId)) ?? 'INTRA LEADS',
       city: lead.city ?? '',
@@ -376,7 +376,7 @@ export class CommsService {
 
 type LeadRow = {
   id: string;
-  title: string;
+  title: string | null;
   leadNumber: string;
   customerName: string | null;
   primaryPhone: string | null;

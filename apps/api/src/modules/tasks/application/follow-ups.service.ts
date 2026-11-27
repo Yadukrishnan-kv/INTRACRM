@@ -50,6 +50,8 @@ const followUpInclude = {
       title: true,
       customerName: true,
       primaryPhone: true,
+      city: true,
+      district: true,
     },
   },
 } satisfies Prisma.FollowUpInclude;
@@ -349,7 +351,7 @@ export class FollowUpsService {
           tenantId,
           leadId: followUp.leadId,
           actor,
-          eventCode: 'system',
+          eventCode: TIMELINE_EVENT.followUpRescheduled,
           subject: 'Follow-up rescheduled',
           body:
             dto.reason?.trim() ||
@@ -401,7 +403,7 @@ export class FollowUpsService {
           tenantId,
           leadId: followUp.leadId,
           actor,
-          eventCode: 'system',
+          eventCode: TIMELINE_EVENT.followUpCancelled,
           subject: 'Follow-up cancelled',
           body: reason || followUp.title,
         },
@@ -446,7 +448,7 @@ export class FollowUpsService {
           tenantId,
           leadId: followUp.leadId,
           actor,
-          eventCode: 'system',
+          eventCode: TIMELINE_EVENT.followUpCompleted,
           subject: 'Follow-up completed',
           body: dto.notes?.trim() || followUp.title,
         },

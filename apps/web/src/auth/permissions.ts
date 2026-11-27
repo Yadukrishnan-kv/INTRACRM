@@ -25,6 +25,8 @@ export const P = {
   quotationCreate: 'quotation:create',
   quotationRead: 'quotation:read',
   quotationAccept: 'quotation:accept',
+  quotationDelete: 'quotation:delete',
+  quotationManageWon: 'quotation:manage_won',
   targetRead: 'target:read',
   targetManage: 'target:manage',
   performanceRead: 'performance:read',

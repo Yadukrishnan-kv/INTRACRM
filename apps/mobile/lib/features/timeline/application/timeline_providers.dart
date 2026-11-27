@@ -17,24 +17,47 @@ class TimelinePage {
   final PageMeta page;
 }
 
+/// Daily-activity-log filters (mirrors apps/web TimelinePage's employee + day
+/// query params). Kept as standalone providers so the summary chips can watch
+/// them independently of the paged feed.
+final timelineEventFilterProvider = StateProvider<String?>((ref) => null);
+final timelineEmployeeFilterProvider = StateProvider<String?>((ref) => null);
+final timelineDayFilterProvider = StateProvider<DateTime?>((ref) => null);
+
+/// Activity counts grouped by event code for the selected employee/day — only
+/// fetched once an employee is picked (mirrors timelineApi.summary on web).
+final timelineSummaryProvider = FutureProvider<List<TimelineSummaryItem>>((ref) async {
+  final membershipId = ref.watch(timelineEmployeeFilterProvider);
+  if (membershipId == null) {
+    return const [];
+  }
+  final day = ref.watch(timelineDayFilterProvider);
+  final result = await ref.read(timelineApiProvider).summary(
+    membershipId: membershipId,
+    from: day,
+    to: day?.add(const Duration(days: 1)),
+  );
+  return switch (result) {
+    Success(:final value) => value.data,
+    Err() => const [],
+  };
+});
+
 final timelineFeedProvider =
     AsyncNotifierProvider<TimelineFeedController, Result<TimelinePage>>(
       TimelineFeedController.new,
     );
 
 class TimelineFeedController extends AsyncNotifier<Result<TimelinePage>> {
-  String? _eventCode;
   var _loadingMore = false;
 
   @override
   Future<Result<TimelinePage>> build() {
+    // Rebuild the feed whenever any daily-activity-log filter changes.
+    ref.watch(timelineEventFilterProvider);
+    ref.watch(timelineEmployeeFilterProvider);
+    ref.watch(timelineDayFilterProvider);
     return _load();
-  }
-
-  Future<void> filter(String? eventCode) async {
-    _eventCode = eventCode;
-    state = const AsyncLoading();
-    state = AsyncData(await _load());
   }
 
   Future<void> refresh() async {
@@ -67,9 +90,13 @@ class TimelineFeedController extends AsyncNotifier<Result<TimelinePage>> {
   }
 
   Future<Result<TimelinePage>> _load({String? cursor}) async {
+    final day = ref.read(timelineDayFilterProvider);
     final result = await ref.read(timelineApiProvider).list(
       cursor: cursor,
-      eventCode: _eventCode,
+      eventCode: ref.read(timelineEventFilterProvider),
+      membershipId: ref.read(timelineEmployeeFilterProvider),
+      from: day,
+      to: day?.add(const Duration(days: 1)),
     );
     return switch (result) {
       Success(:final value) => Success(

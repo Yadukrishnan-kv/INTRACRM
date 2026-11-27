@@ -144,14 +144,17 @@ class LeadApi {
   /// clears them; omitting them would keep the old value.
   static Map<String, dynamic> updateBody(CreateLeadInput input) {
     return {
-      'title': input.title,
+      'title': _blankToNull(input.title),
       'customerName': _blankToNull(input.customerName),
       'primaryPhone': _blankToNull(input.primaryPhone),
       'primaryEmail': _blankToNull(input.primaryEmail),
       'city': _blankToNull(input.city),
+      'district': _blankToNull(input.district),
       'requirement': _blankToNull(input.requirement),
+      'note': _blankToNull(input.note),
       'sourceId': input.sourceId,
       'categoryId': input.categoryId,
+      'productCategoryId': input.productCategoryId,
       'quality': input.quality,
       'estimatedValueMinor': input.estimatedValueMinor,
       // Unassigning is not an edit; ownership changes go through /assign.
@@ -166,14 +169,17 @@ class LeadApi {
     bool includeFollowUp = true,
   }) {
     return {
-      'title': input.title,
+      'title': ?_blankToNull(input.title),
       'customerName': ?_blankToNull(input.customerName),
       'primaryPhone': ?_blankToNull(input.primaryPhone),
       'primaryEmail': ?_blankToNull(input.primaryEmail),
       'city': ?_blankToNull(input.city),
+      'district': ?_blankToNull(input.district),
       'requirement': ?_blankToNull(input.requirement),
+      'note': ?_blankToNull(input.note),
       'sourceId': ?input.sourceId,
       'categoryId': ?input.categoryId,
+      'productCategoryId': ?input.productCategoryId,
       'quality': ?input.quality,
       'estimatedValueMinor': ?input.estimatedValueMinor,
       'ownerMembershipId': ?input.ownerMembershipId,

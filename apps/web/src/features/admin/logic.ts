@@ -102,6 +102,8 @@ export type CatalogDraft = {
   sortOrder: string;
   isActive: boolean;
   parentId: string;
+  termsText: string;
+  specTemplate: Array<{ label: string; value: string }>;
   categoryId: string;
   warrantyPeriodId: string;
   price: string;
@@ -123,6 +125,8 @@ export function emptyCatalogDraft(): CatalogDraft {
     sortOrder: '0',
     isActive: true,
     parentId: '',
+    termsText: '',
+    specTemplate: [],
     categoryId: '',
     warrantyPeriodId: '',
     price: '',
@@ -146,6 +150,8 @@ export function draftFromItem(item: CatalogItem): CatalogDraft {
     sortOrder: String(item.sortOrder ?? 0),
     isActive: item.isActive,
     parentId: item.parentId ?? '',
+    termsText: item.termsText ?? '',
+    specTemplate: item.specTemplate ?? [],
     categoryId: item.categoryId ?? '',
     warrantyPeriodId: item.warrantyPeriodId ?? '',
     price: item.unitPriceMinor == null ? '' : String(item.unitPriceMinor / 100),
@@ -192,6 +198,8 @@ export function validateCatalogDraft(kind: CatalogKind, d: CatalogDraft): Record
     if (d.sortOrder.trim() && (!isInt(d.sortOrder) || Number(d.sortOrder) > 100000))
       errors.sortOrder = 'Enter a whole number between 0 and 100000.';
   }
+  if (kind === 'categories' && d.termsText.length > 4000) errors.termsText = 'Terms and conditions is too long.';
+  if (kind === 'categories' && d.specTemplate.length > 30) errors.specTemplate = 'At most 30 spec rows.';
   if (kind === 'warranty-periods') {
     const months = Number(d.months);
     if (!isInt(d.months) || months < 1 || months > 360) errors.months = 'Enter months between 1 and 360.';
@@ -228,6 +236,11 @@ export function catalogPayload(kind: CatalogKind, d: CatalogDraft, isEdit: boole
   body.code = catalogCodeFromName(d.code);
   body.sortOrder = d.sortOrder.trim() ? Number(d.sortOrder) : 0;
   if (kind === 'categories' && (d.parentId || isEdit)) body.parentId = d.parentId || null;
+  if (kind === 'categories') {
+    const termsText = d.termsText.trim();
+    if (termsText || isEdit) body.termsText = termsText || null;
+    body.specTemplate = d.specTemplate.filter((s) => s.label.trim());
+  }
   if (kind === 'warranty-periods') body.months = Number(d.months);
   if (kind === 'taxes') body.ratePercent = Number(d.ratePercent);
   if (kind === 'lead-statuses') {

@@ -1,4 +1,5 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { AuthUser } from '../../../common/auth/current-user.decorator';
 import { AppException } from '../../../common/exceptions/app.exception';
 import { ErrorCodes } from '../../../common/exceptions/error-codes';
@@ -41,10 +42,24 @@ export type NamedCatalogView = {
   updatedAt: string;
 };
 
+export type CategorySpecRowView = { label: string; value: string };
+
 export type CategoryView = NamedCatalogView & {
   parentId: string | null;
   parentName: string | null;
+  termsText: string | null;
+  specTemplate: CategorySpecRowView[];
 };
+
+/** Trims and drops blank-label rows, mirroring quotations' parseSpecs. */
+function parseCategorySpecTemplate(value: unknown): CategorySpecRowView[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((raw) => {
+    const row = raw as Partial<CategorySpecRowView> | null;
+    if (!row || typeof row.label !== 'string' || !row.label.trim()) return [];
+    return [{ label: row.label.trim(), value: typeof row.value === 'string' ? row.value.trim() : '' }];
+  });
+}
 
 export type WarrantyPeriodView = NamedCatalogView & { months: number };
 
@@ -474,6 +489,8 @@ export class CatalogService {
         parentId: dto.parentId ?? null,
         sortOrder: dto.sortOrder ?? 0,
         isActive: dto.isActive ?? true,
+        termsText: dto.termsText?.trim() || null,
+        specTemplate: parseCategorySpecTemplate(dto.specTemplate) as unknown as Prisma.InputJsonValue,
         createdBy: actor.userId,
         updatedBy: actor.userId,
       },
@@ -513,6 +530,10 @@ export class CatalogService {
         parentId,
         sortOrder: dto.sortOrder ?? current.sortOrder,
         isActive: dto.isActive ?? current.isActive,
+        termsText: dto.termsText === undefined ? current.termsText : dto.termsText?.trim() || null,
+        ...(dto.specTemplate === undefined
+          ? {}
+          : { specTemplate: parseCategorySpecTemplate(dto.specTemplate) as unknown as Prisma.InputJsonValue }),
         updatedBy: actor.userId,
         version: { increment: 1 },
       },
@@ -1027,11 +1048,15 @@ export class CatalogService {
     updatedAt: Date;
     parentId: string | null;
     parent?: { name: string } | null;
+    termsText: string | null;
+    specTemplate: unknown;
   }): CategoryView {
     return {
       ...this.toNamed(row),
       parentId: row.parentId,
       parentName: row.parent?.name ?? null,
+      termsText: row.termsText,
+      specTemplate: parseCategorySpecTemplate(row.specTemplate),
     };
   }
 

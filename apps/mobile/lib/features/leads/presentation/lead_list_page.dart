@@ -249,8 +249,8 @@ class _LeadCard extends ConsumerWidget {
                 runSpacing: 4,
                 children: [
                   _meta(context, Icons.campaign_outlined, lead.sourceName ?? '—'),
-                  _meta(context, Icons.place_outlined, lead.city ?? '—'),
-                  _meta(context, Icons.inventory_2_outlined, lead.requirement ?? lead.title),
+                  _meta(context, Icons.place_outlined, lead.locationLabel ?? '—'),
+                  _meta(context, Icons.inventory_2_outlined, lead.requirement ?? lead.title ?? '—'),
                 ],
               ),
               const SizedBox(height: 8),

@@ -46,6 +46,22 @@ class TimelineEvent {
   }
 }
 
+class TimelineSummaryItem {
+  const TimelineSummaryItem({required this.eventCode, required this.title, required this.count});
+
+  final String eventCode;
+  final String title;
+  final int count;
+
+  factory TimelineSummaryItem.fromJson(Map<String, dynamic> json) {
+    return TimelineSummaryItem(
+      eventCode: json['eventCode'] as String? ?? '',
+      title: json['title'] as String? ?? json['eventCode'] as String? ?? '',
+      count: json['count'] as int? ?? 0,
+    );
+  }
+}
+
 class TimelineCatalogItem {
   const TimelineCatalogItem({required this.code, required this.title});
 

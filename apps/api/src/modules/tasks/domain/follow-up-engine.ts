@@ -125,7 +125,7 @@ export function eventTypeForBucket(bucket: FollowUpEngineBucket): string {
   }
 }
 
-export function titleForEngineEvent(eventType: string, fallback: string): string {
+export function titleForEngineEvent(eventType: string, fallback: string | null): string {
   switch (eventType) {
     case FOLLOW_UP_ENGINE_EVENT.overdue:
       return 'Follow-up Overdue';
@@ -138,6 +138,6 @@ export function titleForEngineEvent(eventType: string, fallback: string): string
     case FOLLOW_UP_ENGINE_EVENT.noFollowUp:
       return 'Lead has no follow-up';
     default:
-      return fallback;
+      return fallback ?? 'Follow-up';
   }
 }

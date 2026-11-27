@@ -112,28 +112,42 @@ export async function buildQuotationPdf(input: QuotationPdfInput): Promise<Buffe
       y += 18;
     }
 
-    // Items table
+    // Items table — internal columns (DP price, DP total, margin) alongside
+    // the customer-facing ones, so one PDF serves both purposes.
     const cols = [
-      { label: 'S. No', w: 32 },
-      { label: 'ITEM', w: 62 },
-      { label: 'DESCRIPTION', w: 205 },
-      { label: 'WIDTH', w: 40 },
-      { label: 'HEIGHT', w: 40 },
-      { label: 'UNIT PRICE', w: 62 },
-      { label: 'QTY', w: 32 },
-      { label: 'TOTAL', w: 66 },
+      { label: 'S. No', w: 20 },
+      { label: 'ITEM', w: 45 },
+      { label: 'DESCRIPTION', w: 118 },
+      { label: 'WIDTH', w: 28 },
+      { label: 'HEIGHT', w: 28 },
+      { label: 'DP UNIT PRICE', w: 48 },
+      { label: 'DP TOTAL', w: 48 },
+      { label: 'MARGIN %', w: 28 },
+      { label: 'MARGIN', w: 40 },
+      { label: 'UNIT PRICE', w: 48 },
+      { label: 'QTY', w: 24 },
+      { label: 'TOTAL', w: 64 },
     ];
+    const DP_UNIT = 5;
+    const DP_TOTAL = 6;
+    const MARGIN_PCT = 7;
+    const MARGIN_VAL = 8;
+    const UNIT_PRICE = 9;
+    const QTY = 10;
+    const TOTAL = 11;
     const colX: number[] = [];
     cols.reduce((acc, col, i) => ((colX[i] = acc), acc + col.w), X);
     const tableHeader = () => {
       cell(X, y, W, 16, TEAL);
       cols.forEach((col, i) =>
-        text(col.label, colX[i]!, y + 4.5, col.w, { size: 7, bold: true, color: '#ffffff', align: 'center' }),
+        text(col.label, colX[i]!, y + 4.5, col.w, { size: 6.5, bold: true, color: '#ffffff', align: 'center' }),
       );
       y += 16;
     };
     tableHeader();
 
+    let dpTotalSum = 0;
+    let marginValueSum = 0;
     q.items.forEach((item, index) => {
       const lines = item.description.split('\n').map((l) => l.trim()).filter(Boolean);
       const body = lines.map((l) => `• ${l}`).join('\n');
@@ -149,20 +163,36 @@ export async function buildQuotationPdf(input: QuotationPdfInput): Promise<Buffe
       text(String(index + 1), colX[0]!, mid, cols[0]!.w, { align: 'center' });
       text(item.itemCode ?? '', colX[1]!, mid, cols[1]!.w, { align: 'center' });
       text(body, colX[2]!, y + 5, cols[2]!.w);
-      text(sizeText(item.width), colX[3]!, mid, cols[3]!.w, { align: 'center' });
-      text(sizeText(item.height), colX[4]!, mid, cols[4]!.w, { align: 'center' });
-      text(pdfAmount(item.unitPriceMinor), colX[5]!, mid, cols[5]!.w, { align: 'center' });
-      text(String(item.quantity), colX[6]!, mid, cols[6]!.w, { align: 'center' });
-      text(pdfAmount(item.unitPriceMinor * item.quantity), colX[7]!, mid, cols[7]!.w, { align: 'center' });
+      if (item.opening) {
+        // Door hand (LH/RH) and window size are mutually exclusive per line.
+        text(item.opening, colX[3]!, mid, cols[3]!.w, { align: 'center' });
+      } else {
+        text(sizeText(item.width), colX[3]!, mid, cols[3]!.w, { align: 'center' });
+        text(sizeText(item.height), colX[4]!, mid, cols[4]!.w, { align: 'center' });
+      }
+      if (item.vendorPriceMinor != null) {
+        const dpTotal = item.vendorPriceMinor * item.quantity;
+        const marginValue = item.unitPriceMinor * item.quantity - dpTotal;
+        const marginPct = item.unitPriceMinor > 0 ? Math.round((marginValue / (item.unitPriceMinor * item.quantity)) * 100) : 0;
+        dpTotalSum += dpTotal;
+        marginValueSum += marginValue;
+        text(pdfAmount(item.vendorPriceMinor), colX[DP_UNIT]!, mid, cols[DP_UNIT]!.w, { align: 'center' });
+        text(pdfAmount(dpTotal), colX[DP_TOTAL]!, mid, cols[DP_TOTAL]!.w, { align: 'center' });
+        text(`${marginPct}%`, colX[MARGIN_PCT]!, mid, cols[MARGIN_PCT]!.w, { align: 'center' });
+        text(pdfAmount(marginValue), colX[MARGIN_VAL]!, mid, cols[MARGIN_VAL]!.w, { align: 'center' });
+      }
+      text(pdfAmount(item.unitPriceMinor), colX[UNIT_PRICE]!, mid, cols[UNIT_PRICE]!.w, { align: 'center' });
+      text(String(item.quantity), colX[QTY]!, mid, cols[QTY]!.w, { align: 'center' });
+      text(pdfAmount(item.unitPriceMinor * item.quantity), colX[TOTAL]!, mid, cols[TOTAL]!.w, { align: 'center' });
       y += h;
     });
 
     for (const charge of q.charges) {
       ensure(18);
-      cell(X, y, W - cols[7]!.w, 18);
-      text(charge.description, X + cols[0]!.w, y + 5, W - cols[7]!.w - cols[0]!.w);
-      cell(colX[7]!, y, cols[7]!.w, 18);
-      text(pdfAmount(charge.amountMinor), colX[7]!, y + 5, cols[7]!.w, { align: 'center' });
+      cell(X, y, W - cols[TOTAL]!.w, 18);
+      text(charge.description, X + cols[0]!.w, y + 5, W - cols[TOTAL]!.w - cols[0]!.w);
+      cell(colX[TOTAL]!, y, cols[TOTAL]!.w, 18);
+      text(pdfAmount(charge.amountMinor), colX[TOTAL]!, y + 5, cols[TOTAL]!.w, { align: 'center' });
       y += 18;
     }
 
@@ -170,38 +200,49 @@ export async function buildQuotationPdf(input: QuotationPdfInput): Promise<Buffe
     ensure(18);
     const qtySum = q.items.reduce((sum, item) => sum + item.quantity, 0);
     cell(X, y, W, 18, TEAL);
-    text('SUB TOTAL', X, y + 5, colX[6]! - X, { bold: true, color: '#ffffff', align: 'center', size: 8 });
-    text(String(qtySum), colX[6]!, y + 5, cols[6]!.w, { bold: true, color: '#ffffff', align: 'center', size: 8 });
-    text(pdfAmount(q.subtotalMinor), colX[7]!, y + 5, cols[7]!.w, { bold: true, color: '#ffffff', align: 'center', size: 8 });
+    text('SUB TOTAL', X, y + 5, colX[DP_UNIT]! - X, { bold: true, color: '#ffffff', align: 'center', size: 8 });
+    if (dpTotalSum > 0) text(pdfAmount(dpTotalSum), colX[DP_TOTAL]!, y + 5, cols[DP_TOTAL]!.w, { bold: true, color: '#ffffff', align: 'center', size: 8 });
+    if (marginValueSum > 0) text(pdfAmount(marginValueSum), colX[MARGIN_VAL]!, y + 5, cols[MARGIN_VAL]!.w, { bold: true, color: '#ffffff', align: 'center', size: 8 });
+    const unitPriceSum = q.items.reduce((sum, item) => sum + item.unitPriceMinor, 0);
+    text(pdfAmount(unitPriceSum), colX[UNIT_PRICE]!, y + 5, cols[UNIT_PRICE]!.w, { bold: true, color: '#ffffff', align: 'center', size: 8 });
+    text(String(qtySum), colX[QTY]!, y + 5, cols[QTY]!.w, { bold: true, color: '#ffffff', align: 'center', size: 8 });
+    text(pdfAmount(q.subtotalMinor), colX[TOTAL]!, y + 5, cols[TOTAL]!.w, { bold: true, color: '#ffffff', align: 'center', size: 8 });
     y += 18;
 
-    // Bank details + discount / GST / grand total
+    // Bank details + profit after discount + discount / GST / grand total
     ensure(110);
     const boxH = 92;
-    const midX = colX[5]!;
+    const midX = colX[DP_UNIT]!;
+    const profitW = cols[DP_UNIT]!.w + cols[DP_TOTAL]!.w + cols[MARGIN_PCT]!.w + cols[MARGIN_VAL]!.w;
+    const rightX2 = midX + profitW;
     cell(X, y, 120, boxH);
     cell(X + 120, y, midX - X - 120, boxH);
     const bank = [company, ...input.settings.bankDetails.split('\n').map((l) => l.trim()).filter(Boolean)];
     text(bank[0] ?? '', X, y + 20, 120, { bold: true, align: 'center', size: 7.5 });
     text(bank.slice(1).join('\n'), X, y + 33, 120, { align: 'center', size: 7 });
     text(`For ${company}`, X + 120, y + 14, midX - X - 120, { align: 'center', size: 8, bold: true });
-    const rightW = X + W - midX;
+    if (dpTotalSum > 0) {
+      cell(midX, y, profitW, boxH);
+      text('PROFIT AFTER DISCOUNT', midX, y + 14, profitW, { bold: true, align: 'center', size: 7.5 });
+      text(pdfAmount(q.profitMinor, true), midX, y + 40, profitW, { bold: true, align: 'center', size: 11 });
+    }
+    const rightW = X + W - rightX2;
     let ry = y;
     const sumRow = (label: string, value: string) => {
-      cell(midX, ry, rightW - cols[7]!.w, 18);
-      text(label, midX, ry + 5, rightW - cols[7]!.w, { bold: true, size: 8 });
-      cell(colX[7]!, ry, cols[7]!.w, 18);
-      text(value, colX[7]!, ry + 5, cols[7]!.w, { align: 'center', size: 8 });
+      cell(rightX2, ry, rightW - cols[TOTAL]!.w, 18);
+      text(label, rightX2, ry + 5, rightW - cols[TOTAL]!.w, { bold: true, size: 8 });
+      cell(colX[TOTAL]!, ry, cols[TOTAL]!.w, 18);
+      text(value, colX[TOTAL]!, ry + 5, cols[TOTAL]!.w, { align: 'center', size: 8 });
       ry += 18;
     };
     if (q.discountMinor > 0 || q.gstInclusive) sumRow('DISCOUNT', q.discountMinor > 0 ? pdfAmount(q.discountMinor) : '0');
     if (!q.gstInclusive && q.taxMinor > 0) sumRow('GST', pdfAmount(q.taxMinor));
-    cell(midX, ry, rightW, 16, TEAL);
-    text('GRAND TOTAL', midX, ry + 4.5, rightW, { bold: true, color: '#ffffff', align: 'center', size: 8 });
+    cell(rightX2, ry, rightW, 16, TEAL);
+    text('GRAND TOTAL', rightX2, ry + 4.5, rightW, { bold: true, color: '#ffffff', align: 'center', size: 8 });
     ry += 16;
     const remain = y + boxH - ry;
-    cell(midX, ry, rightW, remain, BLUE);
-    text(pdfAmount(q.totalMinor, true), midX, ry + remain / 2 - 7, rightW, { bold: true, color: '#ffffff', align: 'center', size: 14 });
+    cell(rightX2, ry, rightW, remain, BLUE);
+    text(pdfAmount(q.totalMinor, true), rightX2, ry + remain / 2 - 7, rightW, { bold: true, color: '#ffffff', align: 'center', size: 14 });
     y += boxH;
 
     // Specifications

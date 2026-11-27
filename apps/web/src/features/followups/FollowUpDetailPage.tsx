@@ -113,8 +113,17 @@ export function FollowUpDetailPage() {
         <section className="card stack">
           <h2>Lead</h2>
           <div>
-            <Link to={`/leads/${item.leadId}`}>{item.leadTitle ?? 'Open lead'}</Link>
-            <div className="muted small">{[item.leadNumber, item.leadCustomerName, item.leadPhone].filter(Boolean).join(' · ')}</div>
+            <Link to={`/leads/${item.leadId}`}>{item.leadCustomerName ?? item.leadTitle ?? 'Open lead'}</Link>
+            <div className="muted small">
+              {[
+                item.leadNumber,
+                item.leadCustomerName ? item.leadTitle : null,
+                [item.leadCity, item.leadDistrict].filter(Boolean).join(', ') || null,
+                item.leadPhone,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </div>
           </div>
           {can(P.followUpCreate) ? (
             <Link className="btn btn-ghost btn-sm followups-self-start" to={`/tasks/create?leadId=${item.leadId}`}>

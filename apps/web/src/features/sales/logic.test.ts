@@ -161,7 +161,7 @@ describe('warranties', () => {
   it('prefills covered items from quotation lines', () => {
     const item: QuotationItem = {
       id: 'i1', productId: 'p1', productName: 'Panel', description: 'Solar panel', quantity: 3,
-      unitPriceMinor: 100, discountMinor: 0, taxBps: 0, taxRateIds: [], itemCode: null, width: null, height: null,
+      unitPriceMinor: 100, discountMinor: 0, taxBps: 0, taxRateIds: [], itemCode: null, width: null, height: null, opening: null,
       unit: 'Nos', vendorPriceMinor: null, marginType: null, marginValue: 0, lineTotalMinor: 300, sortOrder: 0,
     };
     expect(warrantyLinesFromQuotation([item])).toMatchObject([{ productId: 'p1', description: 'Solar panel', quantity: '3', serialNumber: '' }]);

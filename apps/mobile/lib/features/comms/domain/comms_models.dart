@@ -71,10 +71,10 @@ String whatsappCallUri(String e164) => 'whatsapp://call?phone=${e164.replaceAll(
 String fillMessageTemplate(String body, Lead lead, {String staffName = 'INTRA LEADS'}) {
   final customer = (lead.customerName != null && lead.customerName!.trim().isNotEmpty)
       ? lead.customerName!.trim()
-      : lead.title;
+      : (lead.title ?? lead.leadNumber);
   return body
       .replaceAll(RegExp(r'\{\{\s*customer_name\s*\}\}'), customer)
-      .replaceAll(RegExp(r'\{\{\s*lead_title\s*\}\}'), lead.title)
+      .replaceAll(RegExp(r'\{\{\s*lead_title\s*\}\}'), lead.title ?? '')
       .replaceAll(RegExp(r'\{\{\s*lead_number\s*\}\}'), lead.leadNumber)
       .replaceAll(RegExp(r'\{\{\s*staff_name\s*\}\}'), staffName)
       .replaceAll(RegExp(r'\{\{\s*city\s*\}\}'), lead.city ?? '');

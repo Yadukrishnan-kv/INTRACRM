@@ -146,7 +146,15 @@ export function FollowUpsPage() {
                   </td>
                   <td>
                     {item.leadCustomerName ?? item.leadTitle ?? '—'}
-                    <div className="muted small">{[item.leadNumber, item.leadCustomerName ? item.leadTitle : null].filter(Boolean).join(' · ')}</div>
+                    <div className="muted small">
+                      {[
+                        item.leadNumber,
+                        item.leadCustomerName ? item.leadTitle : null,
+                        [item.leadCity, item.leadDistrict].filter(Boolean).join(', ') || null,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </div>
                   </td>
                   <td>{formatDateTime(item.dueAt)}</td>
                   <td>
@@ -231,9 +239,17 @@ export function GapTable({ items }: { items: FollowUpGap[] }) {
             <tr key={g.leadId} className="row-link" onClick={() => navigate(`/leads/${g.leadId}`)}>
               <td>
                 <Link to={`/leads/${g.leadId}`} onClick={(e) => e.stopPropagation()}>
-                  {g.leadTitle}
+                  {g.leadCustomerName ?? g.leadTitle}
                 </Link>
-                <div className="muted small">{g.leadNumber}</div>
+                <div className="muted small">
+                  {[
+                    g.leadNumber,
+                    g.leadCustomerName ? g.leadTitle : null,
+                    [g.leadCity, g.leadDistrict].filter(Boolean).join(', ') || null,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </div>
               </td>
               <td>{g.ownerName ?? '—'}</td>
               <td className="num">

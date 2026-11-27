@@ -212,8 +212,21 @@ class _FollowUpDetailPageState extends ConsumerState<FollowUpDetailPage> {
                   const SizedBox(height: AppSpacing.md),
                   ListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: Text(item.leadTitle ?? AppStrings.leads),
-                    subtitle: Text(item.leadNumber ?? ''),
+                    title: Text(
+                      (item.leadCustomerName != null && item.leadCustomerName!.trim().isNotEmpty)
+                          ? item.leadCustomerName!
+                          : item.leadTitle ?? AppStrings.leads,
+                    ),
+                    subtitle: Text(
+                      [
+                        if (item.leadCustomerName != null &&
+                            item.leadCustomerName!.trim().isNotEmpty &&
+                            item.leadTitle != null)
+                          item.leadTitle!,
+                        if (item.leadLocationLabel != null) item.leadLocationLabel!,
+                        if (item.leadNumber != null) item.leadNumber!,
+                      ].join(' · '),
+                    ),
                     onTap: () => context.push(AppRoutes.leadDetailPath(item.leadId!)),
                   ),
                 ],

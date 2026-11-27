@@ -167,7 +167,7 @@ class _QuotationDetailPageState extends ConsumerState<QuotationDetailPage> {
 
   Future<void> _sharePdf() async {
     final item = _item;
-    if (item == null) {
+    if (item == null || !item.canDownloadPdf) {
       return;
     }
     setState(() => _busy = true);
@@ -227,7 +227,11 @@ class _QuotationDetailPageState extends ConsumerState<QuotationDetailPage> {
       builder: (context) {
         return AlertDialog(
           title: const Text(AppStrings.deleteQuotation),
-          content: const Text('Delete this draft quotation?'),
+          content: Text(
+            item.status == QuotationStatuses.won
+                ? 'Delete ${item.quotationNumber}? It is marked Won — this cannot be undone.'
+                : 'Delete this draft quotation?',
+          ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
             FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Delete')),
@@ -442,7 +446,9 @@ class _QuotationDetailPageState extends ConsumerState<QuotationDetailPage> {
                       subtitle: Text(
                         [
                           if (line.productName != null) line.productName!,
-                          if (line.width != null || line.height != null)
+                          if (line.opening != null)
+                            line.opening!
+                          else if (line.width != null || line.height != null)
                             '${line.width ?? '—'} × ${line.height ?? '—'}',
                           'Qty ${line.quantity} ${line.unit}',
                           minorToRupeesLabel(line.unitPriceMinor),
@@ -488,6 +494,15 @@ class _QuotationDetailPageState extends ConsumerState<QuotationDetailPage> {
             Text(AppStrings.activityNotes, style: Theme.of(context).textTheme.titleSmall),
             Text(item.notes!),
           ],
+          if (item.specs.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.md),
+            Text('Product specification and technical details', style: Theme.of(context).textTheme.titleSmall),
+            for (final row in item.specs)
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Text('${row.label}: ${row.value}'),
+              ),
+          ],
           if (item.lostReason?.trim().isNotEmpty == true) ...[
             const SizedBox(height: AppSpacing.md),
             Text(AppStrings.lossReason, style: Theme.of(context).textTheme.titleSmall),
@@ -496,10 +511,24 @@ class _QuotationDetailPageState extends ConsumerState<QuotationDetailPage> {
           const SizedBox(height: AppSpacing.lg),
           if (_busy) const AppLoading(),
           if (!_busy) ...[
-            AppButton(label: 'Share PDF (WhatsApp, email…)', onPressed: _sharePdf),
-            const SizedBox(height: AppSpacing.sm),
+            AppButton(
+              label: 'Share PDF (WhatsApp, email…)',
+              onPressed: item.canDownloadPdf ? _sharePdf : null,
+            ),
+            if (!item.canDownloadPdf)
+              const Padding(
+                padding: EdgeInsets.only(bottom: AppSpacing.sm),
+                child: Text(
+                  'Available once the quotation is approved',
+                  style: TextStyle(fontStyle: FontStyle.italic),
+                ),
+              )
+            else
+              const SizedBox(height: AppSpacing.sm),
           ],
-          if (!_busy && item.isOpen && user?.canCreateQuotation == true) ...[
+          if (!_busy &&
+              (item.isOpen || (item.status == QuotationStatuses.won && user?.canManageWonQuotation == true)) &&
+              user?.canCreateQuotation == true) ...[
             AppButton(
               label: item.isDraft ? AppStrings.editQuotation : 'Revise quotation',
               onPressed: () async {
@@ -509,7 +538,9 @@ class _QuotationDetailPageState extends ConsumerState<QuotationDetailPage> {
             ),
             const SizedBox(height: AppSpacing.sm),
           ],
-          if (!_busy && item.isDraft && user?.canDeleteQuotation == true) ...[
+          if (!_busy &&
+              (item.isDraft || (item.status == QuotationStatuses.won && user?.canManageWonQuotation == true)) &&
+              user?.canDeleteQuotation == true) ...[
             AppButton(
               label: AppStrings.deleteQuotation,
               onPressed: _deleteQuotation,

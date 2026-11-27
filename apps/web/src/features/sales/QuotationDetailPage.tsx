@@ -16,6 +16,7 @@ import { salesApi } from './api';
 import { salesKeys } from './keys';
 import {
   addDaysYmd,
+  canDownloadQuotationPdf,
   displayQuotationTitle,
   formatDay,
   isDraft,
@@ -87,7 +88,7 @@ function QuotationDetail({ q }: { q: Quotation }) {
     },
   );
   const remove = useApiMutation(() => salesApi.deleteQuotation(q.id), {
-    success: 'Draft quotation deleted',
+    success: q.status === 'won' ? 'Quotation deleted' : 'Draft quotation deleted',
     invalidate,
     onSuccess: () => navigate('/quotations', { replace: true }),
   });
@@ -106,11 +107,15 @@ function QuotationDetail({ q }: { q: Quotation }) {
     enabled: can(P.warrantyRead),
   });
 
+  const canManageWon = can(P.quotationManageWon);
   const canEdit = isDraft(q) && can(P.quotationCreate);
-  const canRevise = isEditable(q) && !isDraft(q) && can(P.quotationCreate);
+  const canRevise = (isEditable(q) || (q.status === 'won' && canManageWon)) && !isDraft(q) && can(P.quotationCreate);
+  const canDeleteWon = q.status === 'won' && canManageWon && can(P.quotationDelete);
   const canSend = can(P.quotationSend);
   const next = can(P.quotationAccept) ? statusActions(q) : [];
   const canIssueWarranty = can(P.warrantyCreate) && (q.status === 'approved' || q.status === 'won');
+  const canDownloadPdf = canDownloadQuotationPdf(q);
+  const pdfTitle = canDownloadPdf ? undefined : 'Available once the quotation is approved';
   const busy = send.isPending || followUp.isPending || status.isPending || remove.isPending || deleteLine.isPending;
   const currentIndex = QUOTATION_STATUSES.indexOf(q.status as (typeof QUOTATION_STATUSES)[number]);
 
@@ -128,12 +133,20 @@ function QuotationDetail({ q }: { q: Quotation }) {
         }
         actions={
           <div className="btn-row">
-            <button type="button" className="btn btn-ghost" onClick={() => void salesApi.quotationPdf(q.id, q.quotationNumber)}>
+            <button
+              type="button"
+              className="btn btn-ghost"
+              disabled={!canDownloadPdf}
+              title={pdfTitle}
+              onClick={() => void salesApi.quotationPdf(q.id, q.quotationNumber)}
+            >
               Download PDF
             </button>
             <button
               type="button"
               className="btn btn-ghost"
+              disabled={!canDownloadPdf}
+              title={pdfTitle}
               onClick={() => {
                 void salesApi.quotationPdf(q.id, q.quotationNumber);
                 const phone = (q.customerPhone ?? '').replace(/\D/g, '');
@@ -147,6 +160,11 @@ function QuotationDetail({ q }: { q: Quotation }) {
               <Link className="btn btn-ghost" to={`/quotations/${q.id}/edit`}>
                 Revise quotation
               </Link>
+            ) : null}
+            {canDeleteWon ? (
+              <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => setDialog({ kind: 'delete' })}>
+                Delete
+              </button>
             ) : null}
             {canEdit ? (
               <>
@@ -227,6 +245,26 @@ function QuotationDetail({ q }: { q: Quotation }) {
             <>
               <h3>Terms</h3>
               <p className="prewrap">{q.terms}</p>
+            </>
+          ) : null}
+          {q.specs.length ? (
+            <>
+              <div className="list-row">
+                <h3>Product specification and technical details</h3>
+                {canEdit ? (
+                  <Link className="btn btn-ghost btn-sm" to={`/quotations/${q.id}/edit`}>
+                    Edit
+                  </Link>
+                ) : null}
+              </div>
+              <dl className="facts">
+                {q.specs.map((row, i) => (
+                  <div key={i}>
+                    <dt>{row.label}</dt>
+                    <dd>{row.value}</dd>
+                  </div>
+                ))}
+              </dl>
             </>
           ) : null}
           {q.lostReason?.trim() ? (
@@ -333,7 +371,7 @@ function QuotationDetail({ q }: { q: Quotation }) {
                       {line.description}
                       {line.productName ? <div className="muted small">{line.productName}</div> : null}
                     </td>
-                    <td className="num">{line.width != null || line.height != null ? `${line.width ?? '—'} × ${line.height ?? '—'}` : '—'}</td>
+                    <td className="num">{line.opening ?? (line.width != null || line.height != null ? `${line.width ?? '—'} × ${line.height ?? '—'}` : '—')}</td>
                     <td className="num">{line.quantity}</td>
                     <td className="num">{formatMoney(line.unitPriceMinor, q.currency)}</td>
                     <td className="num">{line.taxBps ? formatBps(line.taxBps) : '—'}</td>
@@ -492,7 +530,11 @@ function QuotationDetail({ q }: { q: Quotation }) {
       <ConfirmModal
         open={dialog?.kind === 'delete'}
         title="Delete quotation"
-        message="Delete this draft quotation?"
+        message={
+          q.status === 'won'
+            ? `Delete ${q.quotationNumber}? It is marked Won — this cannot be undone.`
+            : 'Delete this draft quotation?'
+        }
         confirmLabel="Delete"
         danger
         busy={remove.isPending}

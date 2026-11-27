@@ -50,7 +50,7 @@ type WarrantyMappedRow = {
   leadId: string | null;
   quotationId: string | null;
   version: number;
-  lead: { leadNumber: string; title: string; customerName: string | null } | null;
+  lead: { leadNumber: string; title: string | null; customerName: string | null } | null;
   quotation: { quotationNumber: string } | null;
   issuer: { user: { fullName: string } } | null;
   items: Array<{

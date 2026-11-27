@@ -31,7 +31,7 @@ describe('ResponseInterceptor', () => {
     });
   });
 
-  it('skips health, docs, warranty portal, exports, and SSE', async () => {
+  it('skips health, docs, warranty portal, exports, quotation pdf, and SSE', async () => {
     const interceptorSkip = new ResponseInterceptor();
     const cases = [
       '/api/v1/health/live',
@@ -39,6 +39,7 @@ describe('ResponseInterceptor', () => {
       '/api/v1/public/warranty',
       '/api/v1/public/warranty/view',
       '/api/v1/reports/leads/export',
+      '/api/v1/quotations/11111111-1111-1111-1111-111111111111/pdf',
     ];
     for (const url of cases) {
       const ctx = httpContext({ originalUrl: url });

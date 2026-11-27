@@ -31,6 +31,8 @@ export type FollowUp = {
   leadNumber: string | null;
   leadTitle: string | null;
   leadCustomerName: string | null;
+  leadCity: string | null;
+  leadDistrict: string | null;
   leadPhone: string | null;
   completedAt: string | null;
   rescheduleCount: number;
@@ -107,6 +109,9 @@ export type FollowUpGap = {
   leadId: string;
   leadNumber: string;
   leadTitle: string;
+  leadCustomerName: string | null;
+  leadCity: string | null;
+  leadDistrict: string | null;
   ownerName: string | null;
   updatedAt?: string;
 };

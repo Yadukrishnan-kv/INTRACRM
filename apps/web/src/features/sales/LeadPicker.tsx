@@ -32,8 +32,8 @@ export function LeadPicker({
           {value && !options.some((o) => o.id === value) ? <option value={value}>Selected lead</option> : null}
           {options.map((lead) => (
             <option key={lead.id} value={lead.id}>
-              {lead.leadNumber} · {lead.title}
-              {lead.customerName ? ` (${lead.customerName})` : ''}
+              {lead.leadNumber} · {lead.title ?? lead.customerName ?? ''}
+              {lead.customerName && lead.title ? ` (${lead.customerName})` : ''}
             </option>
           ))}
         </select>

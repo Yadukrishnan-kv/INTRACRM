@@ -10,8 +10,12 @@ describe('timeline events', () => {
     expect(TIMELINE_CATALOG.map((item) => item.code)).toEqual([
       TIMELINE_EVENT.leadCreated,
       TIMELINE_EVENT.leadUpdated,
+      TIMELINE_EVENT.leadReassigned,
       TIMELINE_EVENT.statusChanged,
       TIMELINE_EVENT.followUpAdded,
+      TIMELINE_EVENT.followUpCompleted,
+      TIMELINE_EVENT.followUpRescheduled,
+      TIMELINE_EVENT.followUpCancelled,
       TIMELINE_EVENT.quotationSent,
       TIMELINE_EVENT.siteVisitAdded,
       TIMELINE_EVENT.warrantyIssued,

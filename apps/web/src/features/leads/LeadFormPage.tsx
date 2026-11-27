@@ -15,6 +15,11 @@ import {
   EMPTY_LEAD_FORM,
   fieldErrorsFrom,
   formFromLead,
+  joinChipSelection,
+  KERALA_DISTRICTS,
+  LEAD_NOTE_OPTIONS,
+  LEAD_REQUIREMENT_OPTIONS,
+  parseChipSelection,
   updateLeadBody,
   validateLeadForm,
   type LeadFormState,
@@ -34,7 +39,8 @@ export function LeadFormPage() {
   const isEdit = !!leadId;
   const navigate = useNavigate();
   const toast = useToast();
-  const { can } = useAuth();
+  const { can, me } = useAuth();
+  const canAssign = can(P.leadAssign);
   const invalidate = useLeadInvalidation();
 
   const lookups = useQuery({ queryKey: leadKeys.lookups, queryFn: leadsApi.lookups, staleTime: 5 * 60_000 });
@@ -59,9 +65,14 @@ export function LeadFormPage() {
   }, [isEdit, existing.data, loadedFor]);
   useEffect(() => {
     if (!isEdit && lookups.data) {
-      setForm((f) => ({ ...f, ownerMembershipId: defaultOwner(lookups.data.staff, f.ownerMembershipId) }));
+      setForm((f) => ({
+        ...f,
+        ownerMembershipId: canAssign
+          ? defaultOwner(lookups.data.staff, f.ownerMembershipId)
+          : me?.membershipId ?? f.ownerMembershipId,
+      }));
     }
-  }, [isEdit, lookups.data]);
+  }, [isEdit, lookups.data, canAssign, me?.membershipId]);
 
   const set = <K extends keyof LeadFormState>(key: K) => (value: LeadFormState[K]) => {
     setForm((f) => ({ ...f, [key]: value }));
@@ -71,6 +82,13 @@ export function LeadFormPage() {
       delete next[key as string];
       return next;
     });
+  };
+
+  const toggleChip = (key: 'requirement' | 'note', options: string[], option: string) => {
+    const selected = parseChipSelection(form[key]);
+    if (selected.has(option)) selected.delete(option);
+    else selected.add(option);
+    set(key)(joinChipSelection(options, selected));
   };
 
   const submit = async (e: FormEvent) => {
@@ -127,17 +145,61 @@ export function LeadFormPage() {
             onValue={set('primaryPhone')}
           />
           <TextField label="Email" type="email" value={form.primaryEmail} maxLength={160} error={errors.primaryEmail} onValue={set('primaryEmail')} />
-          <TextField label="City" value={form.city} maxLength={80} error={errors.city} onValue={set('city')} />
-          <TextField label="District" value={form.district} maxLength={80} error={errors.district} onValue={set('district')} />
+          <TextField label="Location" value={form.city} maxLength={80} error={errors.city} onValue={set('city')} />
+          <SelectField
+            label="District"
+            value={form.district}
+            placeholder="No district"
+            options={KERALA_DISTRICTS.map((d) => ({ value: d, label: d }))}
+            error={errors.district}
+            onValue={set('district')}
+          />
         </FormGrid>
 
         <h2>Requirement information</h2>
         <FormGrid>
           <div className="span-2">
-            <TextField label="Lead title" required value={form.title} maxLength={160} error={errors.title} onValue={set('title')} />
+            <TextField label="Lead title" value={form.title} maxLength={160} error={errors.title} onValue={set('title')} />
           </div>
-          <div className="span-2">
-            <TextArea label="Requirement" value={form.requirement} maxLength={2000} rows={4} error={errors.requirement} onValue={set('requirement')} />
+          <div className="field span-2">
+            <span>Requirement</span>
+            <div className="btn-row" role="group" aria-label="Requirement">
+              {LEAD_REQUIREMENT_OPTIONS.map((option) => {
+                const selected = parseChipSelection(form.requirement).has(option);
+                return (
+                  <button
+                    key={option}
+                    type="button"
+                    className={`chip${selected ? ' chip-active' : ''}`}
+                    aria-pressed={selected}
+                    onClick={() => toggleChip('requirement', LEAD_REQUIREMENT_OPTIONS, option)}
+                  >
+                    {option}
+                  </button>
+                );
+              })}
+            </div>
+            {errors.requirement ? <small className="field-error">{errors.requirement}</small> : null}
+          </div>
+          <div className="field span-2">
+            <span>Note</span>
+            <div className="btn-row" role="group" aria-label="Note">
+              {LEAD_NOTE_OPTIONS.map((option) => {
+                const selected = parseChipSelection(form.note).has(option);
+                return (
+                  <button
+                    key={option}
+                    type="button"
+                    className={`chip${selected ? ' chip-active' : ''}`}
+                    aria-pressed={selected}
+                    onClick={() => toggleChip('note', LEAD_NOTE_OPTIONS, option)}
+                  >
+                    {option}
+                  </button>
+                );
+              })}
+            </div>
+            {errors.note ? <small className="field-error">{errors.note}</small> : null}
           </div>
           <SelectField
             label="Category"
@@ -146,6 +208,15 @@ export function LeadFormPage() {
             options={(lk?.categories ?? []).map((c) => ({ value: c.id, label: c.name }))}
             error={errors.categoryId}
             onValue={set('categoryId')}
+          />
+          <SelectField
+            label="Product category"
+            value={form.productCategoryId}
+            placeholder="No product category"
+            options={(lk?.productCategories ?? []).map((c) => ({ value: c.id, label: c.name }))}
+            error={errors.productCategoryId}
+            onValue={set('productCategoryId')}
+            hint="Drives the terms & conditions shown on quotations for this lead."
           />
           <SelectField
             label="Lead source"
@@ -183,15 +254,24 @@ export function LeadFormPage() {
 
         <h2>Assigned staff</h2>
         <FormGrid>
-          <SelectField
-            label="Assigned staff"
-            required={!isEdit}
-            value={form.ownerMembershipId}
-            placeholder="Select staff"
-            options={(lk?.staff ?? []).map((s) => ({ value: s.id, label: s.designation ? `${s.fullName} · ${s.designation}` : s.fullName }))}
-            error={errors.ownerMembershipId}
-            onValue={set('ownerMembershipId')}
-          />
+          {canAssign ? (
+            <SelectField
+              label="Assigned staff"
+              required={!isEdit}
+              value={form.ownerMembershipId}
+              placeholder="Select staff"
+              options={(lk?.staff ?? []).map((s) => ({ value: s.id, label: s.designation ? `${s.fullName} · ${s.designation}` : s.fullName }))}
+              error={errors.ownerMembershipId}
+              onValue={set('ownerMembershipId')}
+            />
+          ) : (
+            <div className="field span-2">
+              <span>Assigned staff</span>
+              <p className="muted small">
+                {isEdit ? existing.data?.ownerName ?? 'Unassigned' : me?.fullName ?? 'You'} — only an Admin or Manager can assign leads to other employees.
+              </p>
+            </div>
+          )}
         </FormGrid>
 
         {!isEdit ? (

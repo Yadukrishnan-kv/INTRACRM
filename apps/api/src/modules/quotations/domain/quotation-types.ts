@@ -73,6 +73,11 @@ export function isDraftQuotation(status: string): boolean {
   return status === 'draft';
 }
 
+/** The PDF (and WhatsApp share) is only offered once the customer has approved the quote. */
+export function canDownloadQuotationPdf(status: string): boolean {
+  return status === 'approved' || status === 'won';
+}
+
 export function canSendQuotationStatus(status: string): boolean {
   return status === 'draft';
 }

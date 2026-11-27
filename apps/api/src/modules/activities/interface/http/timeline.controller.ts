@@ -8,6 +8,7 @@ import {
   CreateSiteVisitRequest,
   SendQuotationRequest,
   TimelineQuery,
+  TimelineSummaryQuery,
 } from './dto/timeline.dto';
 
 @ApiTags('timeline')
@@ -26,6 +27,12 @@ export class TimelineController {
   @RequirePermissions(PERMISSION.activityRead)
   list(@CurrentUser() actor: AuthUser, @Query() query: TimelineQuery) {
     return this.timeline.list(actor, query);
+  }
+
+  @Get('timeline/summary')
+  @RequirePermissions(PERMISSION.activityRead)
+  summary(@CurrentUser() actor: AuthUser, @Query() query: TimelineSummaryQuery) {
+    return this.timeline.summary(actor, query);
   }
 
   @Get('leads/:leadId/timeline')

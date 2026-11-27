@@ -24,6 +24,7 @@ export type QuotationItemView = {
   itemCode: string | null;
   width: number | null;
   height: number | null;
+  opening: string | null;
   unit: string;
   vendorPriceMinor: number | null;
   marginType: string | null;
@@ -137,7 +138,7 @@ type QuotationMappedRow = {
   lead?: {
     id: string;
     leadNumber: string;
-    title: string;
+    title: string | null;
     customerName: string | null;
     primaryPhone?: string | null;
     lifecycleStatus?: string;
@@ -154,6 +155,7 @@ type QuotationMappedRow = {
     itemCode?: string | null;
     width?: number | null;
     height?: number | null;
+    opening?: string | null;
     unit?: string;
     vendorPriceMinor?: bigint | null;
     marginType?: string | null;
@@ -306,6 +308,7 @@ export function toQuotationView(
       itemCode: item.itemCode ?? null,
       width: item.width ?? null,
       height: item.height ?? null,
+      opening: item.opening ?? null,
       unit: item.unit ?? 'Nos',
       vendorPriceMinor: item.vendorPriceMinor == null ? null : money(item.vendorPriceMinor),
       marginType: item.marginType ?? null,

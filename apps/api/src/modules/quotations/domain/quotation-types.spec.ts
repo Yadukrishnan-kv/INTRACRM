@@ -1,4 +1,4 @@
-import { allowedNextStatuses, canSendQuotationStatus, canTransitionQuotation } from './quotation-types';
+import { allowedNextStatuses, canDownloadQuotationPdf, canSendQuotationStatus, canTransitionQuotation } from './quotation-types';
 import { computeQuotationTotals } from './quotation-totals';
 import { summarizeQuotations } from './quotation-report';
 
@@ -18,13 +18,23 @@ describe('quotation pipeline', () => {
     expect(canTransitionQuotation('approved', 'won')).toBe(true);
     expect(allowedNextStatuses('won')).toEqual([]);
   });
+
+  it('only offers the PDF once approved or won', () => {
+    expect(canDownloadQuotationPdf('draft')).toBe(false);
+    expect(canDownloadQuotationPdf('sent')).toBe(false);
+    expect(canDownloadQuotationPdf('negotiation')).toBe(false);
+    expect(canDownloadQuotationPdf('approved')).toBe(true);
+    expect(canDownloadQuotationPdf('won')).toBe(true);
+    expect(canDownloadQuotationPdf('lost')).toBe(false);
+  });
 });
 
 describe('quotation totals', () => {
   it('applies quantity, discount, and tax bps', () => {
-    const totals = computeQuotationTotals([
-      { quantity: 2, unitPriceMinor: 10000, discountMinor: 1000, taxBps: 1800 },
-    ]);
+    const totals = computeQuotationTotals(
+      [{ quantity: 2, unitPriceMinor: 10000, taxBps: 1800 }],
+      { discountMinor: 1000 },
+    );
     expect(totals.subtotalMinor).toBe(20000);
     expect(totals.discountMinor).toBe(1000);
     expect(totals.taxMinor).toBe(3420);

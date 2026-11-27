@@ -17,6 +17,8 @@ export type FollowUpView = {
   leadNumber: string | null;
   leadTitle: string | null;
   leadCustomerName: string | null;
+  leadCity: string | null;
+  leadDistrict: string | null;
   leadPhone: string | null;
   completedAt: string | null;
   rescheduleCount: number;
@@ -45,15 +47,23 @@ export type FollowUpMappedRow = {
   lead?: {
     id: string;
     leadNumber: string;
-    title: string;
+    title: string | null;
     customerName?: string | null;
     primaryPhone?: string | null;
+    city?: string | null;
+    district?: string | null;
   } | null;
 };
 
 export function toFollowUpView(
   row: FollowUpMappedRow,
-  lead?: { id: string; leadNumber: string; title: string } | null,
+  lead?: {
+    id: string;
+    leadNumber: string;
+    title: string | null;
+    city?: string | null;
+    district?: string | null;
+  } | null,
   clock?: { now: Date; timeZone: string },
 ): FollowUpView {
   const leadId = row.lead?.id ?? lead?.id ?? row.leadId ?? '';
@@ -74,6 +84,8 @@ export function toFollowUpView(
     leadNumber: row.lead?.leadNumber ?? lead?.leadNumber ?? null,
     leadTitle: row.lead?.title ?? lead?.title ?? null,
     leadCustomerName: row.lead?.customerName ?? null,
+    leadCity: row.lead?.city ?? lead?.city ?? null,
+    leadDistrict: row.lead?.district ?? lead?.district ?? null,
     leadPhone: row.lead?.primaryPhone ?? null,
     completedAt: row.completedAt?.toISOString() ?? null,
     rescheduleCount: row.rescheduleCount ?? 0,

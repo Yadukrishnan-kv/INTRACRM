@@ -11,7 +11,9 @@ const mergeLeadFields = [
   'primaryPhone',
   'primaryEmail',
   'city',
+  'district',
   'requirement',
+  'note',
 ];
 
 Map<String, dynamic> mergeLeadConflict(

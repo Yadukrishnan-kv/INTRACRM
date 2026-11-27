@@ -27,6 +27,37 @@ export class TimelineQuery extends CursorPageQueryDto {
   @IsIn([...CATALOG_CODES])
   eventCode?: (typeof CATALOG_CODES)[number];
 
+  @ApiPropertyOptional({ description: 'Filter to activities performed by this staff membership (employee).' })
+  @IsOptional()
+  @IsUUID()
+  membershipId?: string;
+
+  @ApiPropertyOptional({ description: 'Only activities that occurred at/after this instant.' })
+  @IsOptional()
+  @IsDateString()
+  from?: string;
+
+  @ApiPropertyOptional({ description: 'Only activities that occurred before this instant.' })
+  @IsOptional()
+  @IsDateString()
+  to?: string;
+}
+
+export class TimelineSummaryQuery {
+  @ApiPropertyOptional({ description: 'Summarize activities performed by this staff membership (employee).' })
+  @IsOptional()
+  @IsUUID()
+  membershipId?: string;
+
+  @ApiPropertyOptional({ description: 'Only activities that occurred at/after this instant.' })
+  @IsOptional()
+  @IsDateString()
+  from?: string;
+
+  @ApiPropertyOptional({ description: 'Only activities that occurred before this instant.' })
+  @IsOptional()
+  @IsDateString()
+  to?: string;
 }
 
 export class CreateSiteVisitRequest {

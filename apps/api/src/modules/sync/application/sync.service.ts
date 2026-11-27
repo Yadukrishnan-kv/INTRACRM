@@ -14,7 +14,7 @@ import { SYNC_LIMITS } from '../interface/http/dto/sync.dto';
 export type SyncLeadView = {
   id: string;
   leadNumber: string;
-  title: string;
+  title: string | null;
   customerName: string | null;
   primaryPhone: string | null;
   primaryEmail: string | null;

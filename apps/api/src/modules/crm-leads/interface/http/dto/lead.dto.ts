@@ -103,11 +103,11 @@ export class CreateFollowUpRequest {
 }
 
 export class CreateLeadRequest {
-  @ApiProperty()
+  @ApiPropertyOptional()
+  @IsOptional()
   @IsString()
-  @MinLength(2)
   @MaxLength(160)
-  title!: string;
+  title?: string;
 
   @ApiPropertyOptional()
   @IsOptional()
@@ -139,11 +139,17 @@ export class CreateLeadRequest {
   @MaxLength(80)
   district?: string;
 
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ description: 'Selected requirement tags, comma-separated (e.g. "Steel Doors, Windows").' })
   @IsOptional()
   @IsString()
   @MaxLength(2000)
   requirement?: string;
+
+  @ApiPropertyOptional({ description: 'Selected note tags, comma-separated (e.g. "Urgent, Budget Conscious").' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  note?: string;
 
   @ApiPropertyOptional()
   @IsOptional()
@@ -154,6 +160,11 @@ export class CreateLeadRequest {
   @IsOptional()
   @IsUUID()
   categoryId?: string;
+
+  @ApiPropertyOptional({ description: 'Product category the lead is interested in; drives the quotation terms & conditions.' })
+  @IsOptional()
+  @IsUUID()
+  productCategoryId?: string;
 
   @ApiPropertyOptional()
   @IsOptional()
@@ -191,7 +202,6 @@ export class UpdateLeadRequest {
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()
-  @MinLength(2)
   @MaxLength(160)
   title?: string;
 
@@ -225,11 +235,17 @@ export class UpdateLeadRequest {
   @MaxLength(80)
   district?: string;
 
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ description: 'Selected requirement tags, comma-separated (e.g. "Steel Doors, Windows").' })
   @IsOptional()
   @IsString()
   @MaxLength(2000)
   requirement?: string;
+
+  @ApiPropertyOptional({ description: 'Selected note tags, comma-separated (e.g. "Urgent, Budget Conscious").' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  note?: string;
 
   @ApiPropertyOptional()
   @IsOptional()
@@ -240,6 +256,11 @@ export class UpdateLeadRequest {
   @IsOptional()
   @IsUUID()
   categoryId?: string;
+
+  @ApiPropertyOptional({ description: 'Product category the lead is interested in; drives the quotation terms & conditions.' })
+  @IsOptional()
+  @IsUUID()
+  productCategoryId?: string;
 
   @ApiPropertyOptional()
   @IsOptional()

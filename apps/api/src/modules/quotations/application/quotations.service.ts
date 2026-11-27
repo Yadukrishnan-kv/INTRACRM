@@ -3,6 +3,8 @@ import { MembershipStatus, Prisma, QuotationStatus } from '@prisma/client';
 import { AuthUser } from '../../../common/auth/current-user.decorator';
 import { AppException } from '../../../common/exceptions/app.exception';
 import { ErrorCodes } from '../../../common/exceptions/error-codes';
+import { AccessPolicy } from '../../identity/domain/access.policy';
+import { PERMISSION } from '../../identity/domain/system-roles';
 import {
   buildPageMeta,
   decodeCursor,
@@ -38,6 +40,7 @@ import {
   reminderBucket,
 } from '../domain/quotation-follow-up';
 import {
+  canDownloadQuotationPdf,
   canSendQuotationStatus,
   canTransitionQuotation,
   isDraftQuotation,
@@ -111,6 +114,8 @@ export class QuotationsService {
         name: true,
         unitPriceMinor: true,
         currency: true,
+        categoryId: true,
+        category: { select: { name: true, termsText: true } },
       },
     });
     return {
@@ -121,6 +126,9 @@ export class QuotationsService {
         name: product.name,
         unitPriceMinor: product.unitPriceMinor == null ? null : Number(product.unitPriceMinor),
         currency: product.currency,
+        categoryId: product.categoryId,
+        categoryName: product.category?.name ?? null,
+        categoryTermsText: product.category?.termsText ?? null,
       })),
       taxes: await this.listTaxes(tenantId),
       ...(await this.catalogSettings(tenantId)),
@@ -369,10 +377,13 @@ export class QuotationsService {
     const tenantId = this.requireTenant(actor);
     const quotation = await this.requireQuotation(tenantId, quotationId);
     this.assertLeadNotDeleted(quotation);
-    if (isTerminalQuotation(quotation.status)) {
-      throw new AppException(HttpStatus.CONFLICT, 'A won or lost quotation can no longer be edited', {
+    if (quotation.status === 'lost') {
+      throw new AppException(HttpStatus.CONFLICT, 'A lost quotation can no longer be edited', {
         code: ErrorCodes.CONFLICT,
       });
+    }
+    if (quotation.status === 'won') {
+      this.requireManageWonPermission(actor);
     }
     // Editing after the quotation went out keeps the previous figures as a revision.
     const isRevision = !isDraftQuotation(quotation.status);
@@ -494,6 +505,11 @@ export class QuotationsService {
   async pdf(actor: AuthUser, quotationId: string) {
     const tenantId = this.requireTenant(actor);
     const row = await this.requireQuotation(tenantId, quotationId);
+    if (!canDownloadQuotationPdf(row.status)) {
+      throw new AppException(HttpStatus.CONFLICT, 'The PDF is available once the quotation is approved', {
+        code: ErrorCodes.CONFLICT,
+      });
+    }
     const tenant = await this.prisma.tenant.findUnique({
       where: { id: tenantId },
       select: { name: true, settings: true },
@@ -772,8 +788,10 @@ export class QuotationsService {
   async remove(actor: AuthUser, quotationId: string) {
     const tenantId = this.requireTenant(actor);
     const quotation = await this.requireQuotation(tenantId, quotationId);
-    if (!isDraftQuotation(quotation.status)) {
-      throw new AppException(HttpStatus.CONFLICT, 'Only a draft quotation can be deleted', {
+    if (quotation.status === 'won') {
+      this.requireManageWonPermission(actor);
+    } else if (!isDraftQuotation(quotation.status)) {
+      throw new AppException(HttpStatus.CONFLICT, 'Only a draft or Won quotation can be deleted', {
         code: ErrorCodes.CONFLICT,
       });
     }
@@ -796,12 +814,23 @@ export class QuotationsService {
           resourceId: quotation.id,
           before: trackPayload(`Quotation ${quotation.quotationNumber} deleted`, {
             number: quotation.quotationNumber,
+            status: quotation.status,
           }),
         },
         tx,
       );
     });
     return { id: quotation.id, deleted: true };
+  }
+
+  /** Editing or deleting a Won quotation (e.g. a client-requested amount change) is an Admin/Manager-only override. */
+  private requireManageWonPermission(actor: AuthUser) {
+    if (!AccessPolicy.has(actor.permissions ?? [], PERMISSION.quotationManageWon)) {
+      throw new AppException(HttpStatus.FORBIDDEN, 'Permission denied', {
+        code: ErrorCodes.FORBIDDEN,
+        detail: 'Only an Admin or Manager can edit or delete a Won quotation.',
+      });
+    }
   }
 
   async report(actor: AuthUser, query: QuotationReportQuery) {
@@ -1043,6 +1072,7 @@ export class QuotationsService {
           itemCode: emptyToNull(item.itemCode),
           width: item.width ?? null,
           height: item.height ?? null,
+          opening: item.opening ?? null,
           unit: emptyToNull(item.unit) ?? 'Nos',
           lineTotalMinor: BigInt(line.lineTotalMinor),
           sortOrder: index,

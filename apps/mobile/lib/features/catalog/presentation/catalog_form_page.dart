@@ -30,10 +30,12 @@ class _CatalogFormPageState extends ConsumerState<CatalogFormPage> {
   final _sku = TextEditingController();
   final _description = TextEditingController();
   final _sortOrder = TextEditingController(text: '0');
+  final _termsText = TextEditingController();
   final _price = TextEditingController();
   final _months = TextEditingController();
   final _winPercent = TextEditingController(text: '0');
   final _rate = TextEditingController(text: '18');
+  var _specs = <_CatalogSpecDraft>[];
   var _loading = true;
   var _submitting = false;
   var _codeTouched = false;
@@ -68,10 +70,14 @@ class _CatalogFormPageState extends ConsumerState<CatalogFormPage> {
     _sku.dispose();
     _description.dispose();
     _sortOrder.dispose();
+    _termsText.dispose();
     _price.dispose();
     _months.dispose();
     _winPercent.dispose();
     _rate.dispose();
+    for (final s in _specs) {
+      s.dispose();
+    }
     super.dispose();
   }
 
@@ -120,6 +126,8 @@ class _CatalogFormPageState extends ConsumerState<CatalogFormPage> {
         _sortOrder.text = '${existing.sortOrder}';
         _isActive = existing.isActive;
         _parentId = existing.parentId;
+        _termsText.text = existing.termsText ?? '';
+        _specs = [for (final row in existing.specTemplate) _CatalogSpecDraft(row.label, row.value)];
         _categoryId = existing.categoryId;
         _warrantyPeriodId = existing.warrantyPeriodId;
         if (_categoryId != null && !_categories.any((item) => item.id == _categoryId)) {
@@ -185,6 +193,14 @@ class _CatalogFormPageState extends ConsumerState<CatalogFormPage> {
     }
     if (_isCategory) {
       data['parentId'] = _parentId;
+      final termsText = _termsText.text.trim();
+      if (termsText.isNotEmpty || _isEdit) {
+        data['termsText'] = termsText.isEmpty ? null : termsText;
+      }
+      data['specTemplate'] = [
+        for (final s in _specs)
+          if (s.label.text.trim().isNotEmpty) {'label': s.label.text.trim(), 'value': s.value.text.trim()},
+      ];
     }
     if (_isPeriod) {
       data['months'] = int.tryParse(_months.text.trim()) ?? 1;
@@ -309,6 +325,46 @@ class _CatalogFormPageState extends ConsumerState<CatalogFormPage> {
                       ],
                       onChanged: (value) => setState(() => _parentId = value),
                     ),
+                    const SizedBox(height: AppSpacing.md),
+                    AppTextField(
+                      controller: _termsText,
+                      label: 'Terms & Conditions',
+                      maxLines: 8,
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+                    Text(
+                      'Specification fields',
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                    const Text(
+                      'Seeds a new quotation\'s "Product specification and technical details" when its lead '
+                      'belongs to this category (e.g. Mullion Thickness, Frame Size for Windows). Still freely '
+                      'editable per quotation.',
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    for (var i = 0; i < _specs.length; i++) ...[
+                      Row(
+                        children: [
+                          Expanded(child: AppTextField(controller: _specs[i].label, label: 'Label')),
+                          const SizedBox(width: AppSpacing.sm),
+                          Expanded(child: AppTextField(controller: _specs[i].value, label: 'Value')),
+                          IconButton(
+                            icon: const Icon(Icons.close),
+                            onPressed: () => setState(() {
+                              _specs[i].dispose();
+                              _specs = [..._specs]..removeAt(i);
+                            }),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                    ],
+                    AppButton(
+                      label: '+ Add row',
+                      onPressed: _specs.length >= 30
+                          ? null
+                          : () => setState(() => _specs = [..._specs, _CatalogSpecDraft()]),
+                    ),
                   ],
                   if (_isPeriod) ...[
                     const SizedBox(height: AppSpacing.md),
@@ -406,5 +462,20 @@ class _CatalogFormPageState extends ConsumerState<CatalogFormPage> {
               ),
             ),
     );
+  }
+}
+
+class _CatalogSpecDraft {
+  _CatalogSpecDraft([String label = '', String value = '']) {
+    this.label.text = label;
+    this.value.text = value;
+  }
+
+  final label = TextEditingController();
+  final value = TextEditingController();
+
+  void dispose() {
+    label.dispose();
+    value.dispose();
   }
 }

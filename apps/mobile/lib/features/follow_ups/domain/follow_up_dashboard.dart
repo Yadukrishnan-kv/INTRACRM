@@ -6,19 +6,36 @@ class FollowUpGap {
     required this.leadId,
     required this.leadNumber,
     required this.leadTitle,
+    this.leadCustomerName,
+    this.leadCity,
+    this.leadDistrict,
     this.ownerName,
   });
 
   final String leadId;
   final String leadNumber;
   final String leadTitle;
+  final String? leadCustomerName;
+  final String? leadCity;
+  final String? leadDistrict;
   final String? ownerName;
+
+  String? get leadLocationLabel {
+    final parts = [
+      leadCity,
+      leadDistrict,
+    ].where((part) => part != null && part.trim().isNotEmpty).toList();
+    return parts.isEmpty ? null : parts.join(', ');
+  }
 
   factory FollowUpGap.fromJson(Map<String, dynamic> json) {
     return FollowUpGap(
       leadId: json['leadId'] as String? ?? '',
       leadNumber: json['leadNumber'] as String? ?? '',
       leadTitle: json['leadTitle'] as String? ?? '',
+      leadCustomerName: json['leadCustomerName'] as String?,
+      leadCity: json['leadCity'] as String?,
+      leadDistrict: json['leadDistrict'] as String?,
       ownerName: json['ownerName'] as String?,
     );
   }

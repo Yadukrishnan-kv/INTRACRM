@@ -5,6 +5,7 @@ import type {
   QuotationChargeInput,
   QuotationItem,
   QuotationItemInput,
+  QuotationProduct,
   WarrantyItem,
   WarrantyItemInput,
 } from './types';
@@ -125,6 +126,8 @@ export type QuotationLineDraft = {
   description: string;
   width: string;
   height: string;
+  /** Door opening hand ('LH' | 'RH' | ''). Mutually exclusive with width/height. */
+  opening: string;
   unit: string;
   quantity: string;
   /** Purchase (vendor) price — internal. When set, the unit price is computed from it. */
@@ -152,6 +155,7 @@ export function newQuotationLine(): QuotationLineDraft {
     description: '',
     width: '',
     height: '',
+    opening: '',
     unit: 'Nos',
     quantity: '1',
     purchasePrice: '',
@@ -172,6 +176,7 @@ export function lineFromItem(item: QuotationItem): QuotationLineDraft {
     description: item.description,
     width: item.width == null ? '' : String(item.width),
     height: item.height == null ? '' : String(item.height),
+    opening: item.opening ?? '',
     unit: item.unit || 'Nos',
     quantity: String(item.quantity),
     purchasePrice: vendor ? minorToInput(item.vendorPriceMinor!) : '',
@@ -223,6 +228,36 @@ export function draftProfitMinor(lines: QuotationLineDraft[], roundStepMinor: nu
     return sum + wholeQuantity(l.quantity) * (draftUnitPriceMinor(l, roundStepMinor) - (parseRupees(l.purchasePrice) ?? 0));
   }, 0);
   return margin - discountMinor;
+}
+
+/**
+ * Distinct terms & conditions text driving this quotation: the selected lead's own
+ * product category comes first, followed by any additional category represented among
+ * the line items, each included once, in first-used order, joined with a blank line
+ * between blocks. Empty when nothing in play has terms set.
+ */
+export function categoryTermsFromLines(
+  lines: QuotationLineDraft[],
+  products: QuotationProduct[],
+  leadCategory?: { id: string | null | undefined; termsText: string | null | undefined } | null,
+): string {
+  const seen = new Set<string>();
+  const blocks: string[] = [];
+  const add = (key: string | null | undefined, text: string | null | undefined) => {
+    const trimmed = text?.trim();
+    if (!trimmed) return;
+    const dedupeKey = key ?? trimmed;
+    if (seen.has(dedupeKey)) return;
+    seen.add(dedupeKey);
+    blocks.push(trimmed);
+  };
+  add(leadCategory?.id, leadCategory?.termsText);
+  for (const line of lines) {
+    if (!line.productId) continue;
+    const product = products.find((p) => p.id === line.productId);
+    add(product?.categoryId, product?.categoryTermsText);
+  }
+  return blocks.join('\n\n');
 }
 
 export function isBlankLine(line: QuotationLineDraft | WarrantyLineDraft): boolean {
@@ -286,13 +321,14 @@ export function validateQuotationLines(
       errors[line.key] = e;
       continue;
     }
+    const opening = line.opening === 'LH' || line.opening === 'RH' ? line.opening : undefined;
     items.push({
       ...(line.productId ? { productId: line.productId } : {}),
       ...(line.itemCode.trim() ? { itemCode: line.itemCode.trim() } : {}),
       description,
       quantity: qty,
-      ...(width != null ? { width } : {}),
-      ...(height != null ? { height } : {}),
+      // Opening and size are mutually exclusive per line.
+      ...(opening ? { opening } : { ...(width != null ? { width } : {}), ...(height != null ? { height } : {}) }),
       unit: line.unit.trim() || 'Nos',
       taxBps,
       ...price,
@@ -332,8 +368,7 @@ export function quotationItemToInput(row: QuotationItem): QuotationItemInput {
     ...(row.itemCode ? { itemCode: row.itemCode } : {}),
     description: row.description,
     quantity: row.quantity,
-    ...(row.width != null ? { width: row.width } : {}),
-    ...(row.height != null ? { height: row.height } : {}),
+    ...(row.opening ? { opening: row.opening } : { ...(row.width != null ? { width: row.width } : {}), ...(row.height != null ? { height: row.height } : {}) }),
     unit: row.unit,
     taxBps: row.taxBps,
     ...(vendor
@@ -362,6 +397,8 @@ export const isDraft = (q: Pick<Quotation, 'status'>) => q.status === 'draft';
 /** Anything not yet won/lost can still be edited (a sent quotation becomes a new revision). */
 export const isEditable = (q: Pick<Quotation, 'status'>) => !['won', 'lost'].includes(q.status);
 export const isPending = (q: Pick<Quotation, 'status'>) => !['draft', 'won', 'lost'].includes(q.status);
+/** Mirrors apps/api .../domain/quotation-types.ts canDownloadQuotationPdf: the PDF is only offered once approved. */
+export const canDownloadQuotationPdf = (q: Pick<Quotation, 'status'>) => q.status === 'approved' || q.status === 'won';
 
 /** Status buttons offered on the detail page (send has its own action). */
 export function statusActions(q: Pick<Quotation, 'nextStatuses'>): string[] {

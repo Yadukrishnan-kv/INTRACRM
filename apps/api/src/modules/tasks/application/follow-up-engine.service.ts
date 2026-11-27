@@ -20,9 +20,25 @@ import {
 } from '../domain/follow-up-engine';
 import { formatYmd, startOfNextZonedDay } from '../domain/zoned-day';
 
+function leadDisplayLabel(lead: {
+  title?: string | null;
+  customerName?: string | null;
+  city?: string | null;
+  district?: string | null;
+}): string {
+  const name = lead.customerName?.trim() || lead.title?.trim() || 'Lead';
+  const location = [lead.city, lead.district]
+    .map((part) => part?.trim())
+    .filter((part): part is string => !!part)
+    .join(', ');
+  return location ? `${name} · ${location}` : name;
+}
+
 const pendingFollowUpInclude = {
   assignee: { include: { user: true } },
-  lead: { select: { id: true, leadNumber: true, title: true, customerName: true } },
+  lead: {
+    select: { id: true, leadNumber: true, title: true, customerName: true, city: true, district: true },
+  },
 } satisfies Prisma.FollowUpInclude;
 
 type PendingFollowUp = Prisma.FollowUpGetPayload<{ include: typeof pendingFollowUpInclude }>;
@@ -143,6 +159,9 @@ export class FollowUpEngineService {
       leadId: row.id,
       leadNumber: row.leadNumber,
       leadTitle: row.title,
+      leadCustomerName: row.customerName,
+      leadCity: row.city,
+      leadDistrict: row.district,
       ownerName: row.owner?.user.fullName ?? null,
       updatedAt: row.updatedAt.toISOString(),
     }));
@@ -327,7 +346,7 @@ export class FollowUpEngineService {
         windowDate,
         recipientUserId: ownerUserId,
         title: titleForEngineEvent(FOLLOW_UP_ENGINE_EVENT.noFollowUp, lead.title),
-        body: `${lead.leadNumber} ${lead.title} has no pending follow-up.`,
+        body: `${lead.leadNumber} (${leadDisplayLabel(lead)}) has no pending follow-up.`,
       });
     }
     return notified;
@@ -434,8 +453,8 @@ export class FollowUpEngineService {
   }
 
   private followUpBody(followUp: PendingFollowUp, clause: string): string {
-    const lead = followUp.lead.leadNumber;
-    return `${followUp.title} for ${lead} ${clause}.`;
+    const leadNumber = followUp.lead.leadNumber;
+    return `${followUp.title} for ${leadNumber} (${leadDisplayLabel(followUp.lead)}) ${clause}.`;
   }
 
   private gapWhere(tenantId: string): Prisma.LeadWhereInput {

@@ -55,8 +55,15 @@ export class ResponseInterceptor implements NestInterceptor {
       url.includes('/docs') ||
       this.isPublicWarrantyPage(url) ||
       this.isReportExport(url) ||
+      this.isQuotationPdf(url) ||
       response.getHeader('content-type') === 'text/event-stream'
     );
+  }
+
+  /** The quotation PDF controller returns a raw StreamableFile; wrapping it in the
+   * {data: ...} envelope would make Nest JSON-serialize it instead of streaming bytes. */
+  private isQuotationPdf(url: string): boolean {
+    return /\/quotations\/[^/]+\/pdf\/?$/.test(url);
   }
 
   private isPublicWarrantyPage(url: string): boolean {

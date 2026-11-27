@@ -490,8 +490,9 @@ class _LeadDetailPageState extends ConsumerState<LeadDetailPage> {
               InfoRow(icon: Icons.category_outlined, label: AppStrings.leadCategory, value: lead.categoryName ?? '—'),
               InfoRow(icon: Icons.campaign_outlined, label: AppStrings.leadSource, value: lead.sourceName ?? '—'),
               InfoRow(icon: Icons.person_outline, label: AppStrings.assignedStaff, value: lead.ownerName ?? 'Unassigned'),
-              InfoRow(icon: Icons.inventory_2_outlined, label: 'Product Interest', value: lead.title),
+              InfoRow(icon: Icons.inventory_2_outlined, label: 'Product Interest', value: lead.title ?? '—'),
               InfoRow(icon: Icons.notes_outlined, label: AppStrings.requirement, value: lead.requirement ?? '—'),
+              InfoRow(icon: Icons.sticky_note_2_outlined, label: 'Note', value: lead.note ?? '—'),
               InfoRow(icon: Icons.currency_rupee, label: 'Lead Value (Est.)', value: lead.valueLabel),
               InfoRow(
                 icon: Icons.local_fire_department_outlined,
@@ -750,13 +751,13 @@ class _ProfileHeader extends StatelessWidget {
         const SizedBox(height: 8),
         if (lead.primaryPhone != null && lead.primaryPhone!.isNotEmpty)
           Text(lead.primaryPhone!, style: TextStyle(color: context.palette.muted)),
-        if (lead.city != null && lead.city!.isNotEmpty)
+        if (lead.locationLabel != null)
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Icon(Icons.place_outlined, size: 14, color: context.palette.muted),
               SizedBox(width: 4),
-              Text(lead.city!, style: TextStyle(color: context.palette.muted)),
+              Text(lead.locationLabel!, style: TextStyle(color: context.palette.muted)),
             ],
           ),
         if (lead.isPendingSync || lead.hasConflict)

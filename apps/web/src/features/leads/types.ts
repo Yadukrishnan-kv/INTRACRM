@@ -6,17 +6,21 @@ export const LEAD_STATUSES: LeadStatus[] = ['open', 'won', 'lost', 'unqualified'
 export type Lead = {
   id: string;
   leadNumber: string;
-  title: string;
+  title: string | null;
   customerName: string | null;
   primaryPhone: string | null;
   primaryEmail: string | null;
   city: string | null;
   district: string | null;
   requirement: string | null;
+  note: string | null;
   sourceId: string | null;
   sourceName: string | null;
   categoryId: string | null;
   categoryName: string | null;
+  productCategoryId: string | null;
+  productCategoryName: string | null;
+  productCategoryTermsText: string | null;
   quality: string | null;
   estimatedValueMinor: number | null;
   currency: string;
@@ -80,6 +84,7 @@ export type LeadLookups = {
   qualities: Array<{ code: string; name: string }>;
   sources: Array<{ id: string; code: string; name: string }>;
   categories: Array<{ id: string; code: string; name: string }>;
+  productCategories: Array<{ id: string; code: string; name: string }>;
   pipelines: Array<{ id: string; name: string; isDefault: boolean; stages: LookupStage[] }>;
   staff: Array<{ id: string; fullName: string; designation: string | null }>;
 };
@@ -181,10 +186,11 @@ export type TimelineEvent = {
   body: string | null;
   occurredAt: string;
   actorName: string | null;
-  lead: { id: string; leadNumber: string; title: string; customerName: string | null } | null;
+  lead: { id: string; leadNumber: string; title: string | null; customerName: string | null } | null;
 };
 
 export type TimelineCatalogItem = { code: string; title: string };
+export type TimelineSummaryItem = { eventCode: string; title: string; count: number };
 
 export type SearchField = 'customer' | 'mobile' | 'lead_id' | 'quotation_number';
 export type SearchHit = {

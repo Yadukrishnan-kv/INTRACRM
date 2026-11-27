@@ -86,11 +86,40 @@ export class UpdateCatalogNamedRequest {
   isActive?: boolean;
 }
 
+export class CategorySpecRow {
+  @ApiProperty()
+  @IsString()
+  @MaxLength(80)
+  label!: string;
+
+  @ApiProperty()
+  @IsString()
+  @MaxLength(160)
+  value!: string;
+}
+
 export class CreateCategoryRequest extends CatalogNamedRequest {
   @ApiPropertyOptional()
   @IsOptional()
   @IsUUID()
   parentId?: string;
+
+  @ApiPropertyOptional({ description: 'Terms and conditions shown on quotations that include a product from this category.' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(4000)
+  termsText?: string;
+
+  @ApiPropertyOptional({
+    type: [CategorySpecRow],
+    description: 'Spec rows that seed a new quotation\'s specifications when its lead belongs to this category.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(30)
+  @ValidateNested({ each: true })
+  @Type(() => CategorySpecRow)
+  specTemplate?: CategorySpecRow[];
 }
 
 export class UpdateCategoryRequest extends UpdateCatalogNamedRequest {
@@ -98,6 +127,23 @@ export class UpdateCategoryRequest extends UpdateCatalogNamedRequest {
   @IsOptional()
   @IsUUID()
   parentId?: string | null;
+
+  @ApiPropertyOptional({ description: 'Terms and conditions shown on quotations that include a product from this category.' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(4000)
+  termsText?: string | null;
+
+  @ApiPropertyOptional({
+    type: [CategorySpecRow],
+    description: 'Spec rows that seed a new quotation\'s specifications when its lead belongs to this category.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(30)
+  @ValidateNested({ each: true })
+  @Type(() => CategorySpecRow)
+  specTemplate?: CategorySpecRow[];
 }
 
 export class CreateWarrantyPeriodRequest extends CatalogNamedRequest {

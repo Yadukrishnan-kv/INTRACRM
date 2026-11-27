@@ -9,6 +9,7 @@ import '../../../design_system/components/app_scaffold.dart';
 import '../../../design_system/components/app_text_field.dart';
 import '../../../design_system/tokens/app_spacing.dart';
 import '../../../l10n/app_strings.dart';
+import '../../auth/application/auth_controller.dart';
 import '../../follow_ups/presentation/follow_up_widgets.dart';
 import '../application/lead_list_controller.dart';
 import '../domain/lead.dart';
@@ -29,7 +30,6 @@ class _LeadFormPageState extends ConsumerState<LeadFormPage> {
   final _phone = TextEditingController();
   final _email = TextEditingController();
   final _city = TextEditingController();
-  final _requirement = TextEditingController();
   final _value = TextEditingController();
   final _followUpNotes = TextEditingController();
 
@@ -37,7 +37,11 @@ class _LeadFormPageState extends ConsumerState<LeadFormPage> {
   Lead? _existing;
   String? _sourceId;
   String? _categoryId;
+  String? _productCategoryId;
   String? _quality;
+  String? _district;
+  Set<String> _requirementSelection = {};
+  Set<String> _noteSelection = {};
   String? _ownerMembershipId;
   DateTime? _followUpDueAt;
   String _followUpType = FollowUpTypes.call;
@@ -60,7 +64,6 @@ class _LeadFormPageState extends ConsumerState<LeadFormPage> {
     _phone.dispose();
     _email.dispose();
     _city.dispose();
-    _requirement.dispose();
     _value.dispose();
     _followUpNotes.dispose();
     super.dispose();
@@ -80,30 +83,34 @@ class _LeadFormPageState extends ConsumerState<LeadFormPage> {
     if (!mounted) {
       return;
     }
+    final canAssign = ref.read(authControllerProvider).user?.canAssignLead ?? false;
+    final selfMembershipId = ref.read(authControllerProvider).user?.membershipId;
     setState(() {
       _loading = false;
       lookups.when(
         success: (value) {
           _lookups = value;
-          _ownerMembershipId ??=
-              existing?.ownerMembershipId ??
-              (value.staff.isNotEmpty ? value.staff.first.id : null);
+          _ownerMembershipId ??= existing?.ownerMembershipId ??
+              (canAssign ? (value.staff.isNotEmpty ? value.staff.first.id : null) : selfMembershipId);
         },
         failure: (failure) => _error = failure.message,
       );
       if (existing != null) {
         _existing = existing;
-        _title.text = existing!.title;
+        _title.text = existing!.title ?? '';
         _customerName.text = existing!.customerName ?? '';
         _phone.text = existing!.primaryPhone ?? '';
         _email.text = existing!.primaryEmail ?? '';
         _city.text = existing!.city ?? '';
-        _requirement.text = existing!.requirement ?? '';
+        _district = existing!.district;
+        _requirementSelection = parseChipSelection(existing!.requirement);
+        _noteSelection = parseChipSelection(existing!.note);
         if (existing!.estimatedValueMinor != null) {
           _value.text = (existing!.estimatedValueMinor! / 100).toStringAsFixed(0);
         }
         _sourceId = existing!.sourceId;
         _categoryId = existing!.categoryId;
+        _productCategoryId = existing!.productCategoryId;
         _quality = existing!.quality;
         _ownerMembershipId = existing!.ownerMembershipId;
       }
@@ -126,15 +133,21 @@ class _LeadFormPageState extends ConsumerState<LeadFormPage> {
       }
       minor = (parsed * 100).round();
     }
+    final title = _title.text.trim();
+    final requirement = joinChipSelection(LeadRequirementOptions.all, _requirementSelection);
+    final note = joinChipSelection(LeadNoteOptions.all, _noteSelection);
     return CreateLeadInput(
-      title: _title.text.trim(),
+      title: title.isEmpty ? null : title,
       customerName: _customerName.text.trim(),
       primaryPhone: _phone.text.trim(),
       primaryEmail: _email.text.trim(),
       city: _city.text.trim(),
-      requirement: _requirement.text.trim(),
+      district: _district,
+      requirement: requirement.isEmpty ? null : requirement,
+      note: note.isEmpty ? null : note,
       sourceId: _sourceId,
       categoryId: _categoryId,
+      productCategoryId: _productCategoryId,
       quality: _quality,
       estimatedValueMinor: minor,
       ownerMembershipId: _ownerMembershipId,
@@ -201,6 +214,8 @@ class _LeadFormPageState extends ConsumerState<LeadFormPage> {
   @override
   Widget build(BuildContext context) {
     final lookups = _lookups;
+    final user = ref.watch(authControllerProvider).user;
+    final canAssign = user?.canAssignLead ?? false;
     return AppScaffold(
       title: _isEdit ? AppStrings.editLead : AppStrings.createLead,
       body: _loading
@@ -237,7 +252,17 @@ class _LeadFormPageState extends ConsumerState<LeadFormPage> {
                       validator: _emailValidator,
                     ),
                     const SizedBox(height: AppSpacing.md),
-                    AppTextField(controller: _city, label: AppStrings.city),
+                    AppTextField(controller: _city, label: AppStrings.leadLocation),
+                    const SizedBox(height: AppSpacing.md),
+                    DropdownButtonFormField<String>(
+                      initialValue: _district,
+                      decoration: const InputDecoration(labelText: AppStrings.leadDistrict),
+                      items: [
+                        for (final district in KeralaDistricts.all)
+                          DropdownMenuItem(value: district, child: Text(district)),
+                      ],
+                      onChanged: (value) => setState(() => _district = value),
+                    ),
                     const SizedBox(height: AppSpacing.lg),
                     Text(
                       AppStrings.requirementInformation,
@@ -247,20 +272,56 @@ class _LeadFormPageState extends ConsumerState<LeadFormPage> {
                     AppTextField(
                       controller: _title,
                       label: AppStrings.leadTitle,
-                      validator: (value) =>
-                          value == null || value.trim().length < 2
-                          ? 'Title must be at least 2 characters'
-                          : null,
                     ),
                     const SizedBox(height: AppSpacing.md),
-                    AppTextField(
-                      controller: _requirement,
-                      label: AppStrings.requirement,
-                      maxLines: 4,
-                      validator: (value) =>
-                          value != null && value.length > 2000
-                          ? 'Requirement is too long'
-                          : null,
+                    Text(
+                      AppStrings.requirement,
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Wrap(
+                      spacing: AppSpacing.xs,
+                      children: [
+                        for (final option in LeadRequirementOptions.all)
+                          ChoiceChip(
+                            label: Text(option),
+                            selected: _requirementSelection.contains(option),
+                            onSelected: (selected) {
+                              setState(() {
+                                if (selected) {
+                                  _requirementSelection.add(option);
+                                } else {
+                                  _requirementSelection.remove(option);
+                                }
+                              });
+                            },
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    Text(
+                      AppStrings.leadNote,
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Wrap(
+                      spacing: AppSpacing.xs,
+                      children: [
+                        for (final option in LeadNoteOptions.all)
+                          ChoiceChip(
+                            label: Text(option),
+                            selected: _noteSelection.contains(option),
+                            onSelected: (selected) {
+                              setState(() {
+                                if (selected) {
+                                  _noteSelection.add(option);
+                                } else {
+                                  _noteSelection.remove(option);
+                                }
+                              });
+                            },
+                          ),
+                      ],
                     ),
                     const SizedBox(height: AppSpacing.lg),
                     DropdownButtonFormField<String>(
@@ -271,6 +332,19 @@ class _LeadFormPageState extends ConsumerState<LeadFormPage> {
                           DropdownMenuItem(value: category.id, child: Text(category.name)),
                       ],
                       onChanged: (value) => setState(() => _categoryId = value),
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+                    DropdownButtonFormField<String>(
+                      initialValue: _productCategoryId,
+                      decoration: const InputDecoration(
+                        labelText: 'Product category',
+                        helperText: 'Drives the terms & conditions shown on quotations for this lead.',
+                      ),
+                      items: [
+                        for (final category in lookups?.productCategories ?? const <LeadCategoryOption>[])
+                          DropdownMenuItem(value: category.id, child: Text(category.name)),
+                      ],
+                      onChanged: (value) => setState(() => _productCategoryId = value),
                     ),
                     const SizedBox(height: AppSpacing.lg),
                     Text(
@@ -326,22 +400,29 @@ class _LeadFormPageState extends ConsumerState<LeadFormPage> {
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     const SizedBox(height: AppSpacing.sm),
-                    DropdownButtonFormField<String>(
-                      initialValue: _ownerMembershipId,
-                      decoration: const InputDecoration(labelText: AppStrings.assignedStaff),
-                      items: [
-                        for (final staff in lookups?.staff ?? const <LeadStaffOption>[])
-                          DropdownMenuItem(
-                            value: staff.id,
-                            child: Text(
-                              staff.designation == null
-                                  ? staff.fullName
-                                  : '${staff.fullName} · ${staff.designation}',
+                    if (canAssign)
+                      DropdownButtonFormField<String>(
+                        initialValue: _ownerMembershipId,
+                        decoration: const InputDecoration(labelText: AppStrings.assignedStaff),
+                        items: [
+                          for (final staff in lookups?.staff ?? const <LeadStaffOption>[])
+                            DropdownMenuItem(
+                              value: staff.id,
+                              child: Text(
+                                staff.designation == null
+                                    ? staff.fullName
+                                    : '${staff.fullName} · ${staff.designation}',
+                              ),
                             ),
-                          ),
-                      ],
-                      onChanged: (value) => setState(() => _ownerMembershipId = value),
-                    ),
+                        ],
+                        onChanged: (value) => setState(() => _ownerMembershipId = value),
+                      )
+                    else
+                      Text(
+                        '${_isEdit ? _existing?.ownerName ?? 'Unassigned' : user?.fullName ?? 'You'} '
+                        '— only an Admin or Manager can assign leads to other employees.',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
                     if (!_isEdit) ...[
                       const SizedBox(height: AppSpacing.lg),
                       Text(

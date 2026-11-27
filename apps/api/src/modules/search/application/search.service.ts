@@ -161,7 +161,7 @@ export class SearchService {
           id: row.id,
           leadId: row.id,
           quotationId: null,
-          title: row.customerName?.trim() || row.title,
+          title: row.customerName?.trim() || row.title || row.leadNumber,
           subtitle: [row.leadNumber, row.primaryPhone, row.city, row.lifecycleStatus]
             .filter(Boolean)
             .join(' · '),

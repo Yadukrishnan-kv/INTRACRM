@@ -43,9 +43,12 @@ class AppStrings {
   static const customerName = 'Customer name';
   static const phone = 'Phone';
   static const city = 'City';
+  static const leadLocation = 'Location';
+  static const leadDistrict = 'District';
   static const requirementInformation = 'Requirement information';
   static const leadTitle = 'Lead title';
   static const requirement = 'Requirement';
+  static const leadNote = 'Note';
   static const leadSource = 'Lead source';
   static const leadCategory = 'Category';
   static const leadQuality = 'Lead quality';

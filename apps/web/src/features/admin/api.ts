@@ -127,6 +127,8 @@ export type CatalogItem = {
   // categories
   parentId?: string | null;
   parentName?: string | null;
+  termsText?: string | null;
+  specTemplate?: Array<{ label: string; value: string }>;
   // products
   categoryId?: string | null;
   categoryName?: string | null;
@@ -153,7 +155,7 @@ export type CatalogLookups = {
   warrantyPeriods: CatalogItem[];
 };
 
-export type CatalogPayload = Record<string, string | number | boolean | null>;
+export type CatalogPayload = Record<string, string | number | boolean | null | Array<{ label: string; value: string }>>;
 
 export type TaxBatchItem = {
   id?: string;

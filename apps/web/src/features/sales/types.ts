@@ -48,6 +48,8 @@ export type QuotationItem = {
   itemCode: string | null;
   width: number | null;
   height: number | null;
+  /** Door opening hand. Mutually exclusive with width/height. */
+  opening: Opening | null;
   unit: string;
   /** Purchase (vendor) price per unit — internal. */
   vendorPriceMinor: number | null;
@@ -58,6 +60,7 @@ export type QuotationItem = {
 };
 
 export type MarginType = 'percent' | 'fixed';
+export type Opening = 'LH' | 'RH';
 
 export type QuotationSpec = { label: string; value: string };
 
@@ -142,6 +145,9 @@ export type QuotationProduct = {
   name: string;
   unitPriceMinor: number | null;
   currency: string;
+  categoryId: string | null;
+  categoryName: string | null;
+  categoryTermsText: string | null;
 };
 
 export type QuotationTax = {
@@ -174,6 +180,7 @@ export type QuotationItemInput = {
   itemCode?: string;
   width?: number;
   height?: number;
+  opening?: Opening;
   unit?: string;
   unitPriceMinor?: number;
   vendorPriceMinor?: number;
@@ -316,11 +323,14 @@ export type PublicWarranty = {
 export type LeadOption = {
   id: string;
   leadNumber: string;
-  title: string;
+  title: string | null;
   customerName: string | null;
   primaryPhone?: string | null;
   city?: string | null;
   district?: string | null;
+  productCategoryId?: string | null;
+  productCategoryTermsText?: string | null;
+  productCategorySpecTemplate?: Array<{ label: string; value: string }>;
 };
 
 export type StaffLookup = { id: string; fullName: string; designation: string | null };

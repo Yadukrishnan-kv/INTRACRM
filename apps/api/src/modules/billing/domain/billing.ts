@@ -91,10 +91,13 @@ export type PaymentDraft = {
 
 export function customerDisplayName(input: {
   customerName?: string | null;
-  title: string;
+  title?: string | null;
 }): string {
   const name = input.customerName?.trim();
-  return name && name.length > 0 ? name : input.title;
+  if (name && name.length > 0) {
+    return name;
+  }
+  return input.title?.trim() || 'Untitled lead';
 }
 
 export function localCustomerExternalId(leadNumber: string): string {

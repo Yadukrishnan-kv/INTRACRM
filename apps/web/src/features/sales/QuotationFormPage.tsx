@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
+import { P } from '../../auth/permissions';
 import { FormError, FormGrid, TextArea, TextField } from '../../components/form';
 import { EmptyState, ErrorState, Spinner } from '../../components/ui';
 import { formatMoney } from '../../lib/format';
@@ -13,6 +14,8 @@ import { QuotationPreview } from './QuotationPreview';
 import { QuotationsHeader } from './QuotationsHeader';
 import {
   bpsToPct,
+  canDownloadQuotationPdf,
+  categoryTermsFromLines,
   CHARGE_PRESETS,
   chargesFromRows,
   computeTotals,
@@ -22,7 +25,6 @@ import {
   draftUnitPriceMinor,
   gstBps,
   isDraft,
-  isEditable,
   lineFromItem,
   minorToInput,
   newQuotationLine,
@@ -45,6 +47,7 @@ const CHARGE_ICONS = ['🚚', '🔧', '📦', '🧾'];
 export function QuotationFormPage() {
   const { quotationId } = useParams();
   const [params] = useSearchParams();
+  const { can } = useAuth();
   const catalog = useQuery({ queryKey: salesKeys.quotationCatalog, queryFn: salesApi.quotationCatalog, staleTime: 5 * 60_000 });
   const existing = useQuery({
     queryKey: salesKeys.quotation(quotationId ?? ''),
@@ -54,13 +57,25 @@ export function QuotationFormPage() {
 
   if (catalog.isLoading || existing.isLoading) return <Spinner />;
   if (existing.isError) return <ErrorState error={existing.error} onRetry={() => existing.refetch()} />;
-  if (existing.data && !isEditable(existing.data)) {
+  // A lost quotation is never reopened; a won one can be revised by an Admin/Manager
+  // (e.g. a client-requested amount change after the sale closed).
+  if (existing.data && existing.data.status === 'lost') {
     return (
       <>
         <Link to={`/quotations/${existing.data.id}`} className="back-link">
           ← {existing.data.quotationNumber}
         </Link>
-        <EmptyState>A won or lost quotation can no longer be edited.</EmptyState>
+        <EmptyState>A lost quotation can no longer be edited.</EmptyState>
+      </>
+    );
+  }
+  if (existing.data && existing.data.status === 'won' && !can(P.quotationManageWon)) {
+    return (
+      <>
+        <Link to={`/quotations/${existing.data.id}`} className="back-link">
+          ← {existing.data.quotationNumber}
+        </Link>
+        <EmptyState>Only an Admin or Manager can edit a Won quotation.</EmptyState>
       </>
     );
   }
@@ -122,6 +137,23 @@ function QuotationForm({
   const setCharge = (key: string, patch: Partial<ChargeDraft>) =>
     setCharges((cs) => cs.map((c) => (c.key === key ? { ...c, ...patch } : c)));
 
+  /** Tracks the terms text we last auto-filled, so a manual edit is never silently overwritten. */
+  const termsAutoRef = useRef(header.terms);
+  /** Tracks the specs we last auto-filled, so a manual edit is never silently overwritten. */
+  const specsAutoRef = useRef(specs);
+  const syncTerms = (nextLines: QuotationLineDraft[]) => {
+    const computed =
+      categoryTermsFromLines(nextLines, products, {
+        id: lead.data?.productCategoryId,
+        termsText: lead.data?.productCategoryTermsText,
+      }) || (catalog?.defaultTerms ?? '');
+    setHeader((h) => {
+      if (h.terms.trim() !== '' && h.terms !== termsAutoRef.current) return h;
+      termsAutoRef.current = computed;
+      return { ...h, terms: computed };
+    });
+  };
+
   const applyProduct = (line: QuotationLineDraft, productId: string) => {
     const product = products.find((p) => p.id === productId);
     const patch: Partial<QuotationLineDraft> = { productId };
@@ -130,7 +162,9 @@ function QuotationForm({
       if (!line.itemCode.trim() && product.sku) patch.itemCode = product.sku;
       if (product.unitPriceMinor !== null && !line.purchasePrice.trim()) patch.unitPrice = minorToInput(product.unitPriceMinor);
     }
-    setLine(line.key, patch);
+    const nextLines = lines.map((l) => (l.key === line.key ? { ...l, ...patch } : l));
+    setLines(nextLines);
+    syncTerms(nextLines);
   };
 
   const taxBps = gstBps(gstPct) ?? 0;
@@ -249,11 +283,31 @@ function QuotationForm({
     queryFn: () => salesApi.lead(header.leadId),
     enabled: !!header.leadId,
   });
+  useEffect(() => {
+    // Editing never lets the user change the lead, so there is nothing new to sync here.
+    if (existing) return;
+    syncTerms(lines);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lead.data?.productCategoryId, lead.data?.productCategoryTermsText]);
+  useEffect(() => {
+    if (existing) return;
+    const template = lead.data?.productCategorySpecTemplate?.length ? lead.data.productCategorySpecTemplate : (catalog?.defaultSpecs ?? []);
+    setSpecs((s) => {
+      const stillAuto = s.length === 0 || JSON.stringify(s) === JSON.stringify(specsAutoRef.current);
+      if (!stillAuto) return s;
+      const next = template.map((row) => ({ ...row }));
+      specsAutoRef.current = next;
+      return next;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lead.data?.productCategoryId, lead.data?.productCategorySpecTemplate, catalog?.defaultSpecs, existing]);
   const today = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
   const statusLabel = existing ? (QUOTATION_STATUS_LABELS[existing.status] ?? existing.status) : 'Draft';
   const busy = save.isPending || saveAndSend.isPending;
+  const canDownloadPdf = !!existing && canDownloadQuotationPdf(existing);
+  const pdfTitle = !existing ? 'Save the quotation first' : canDownloadPdf ? undefined : 'Available once the quotation is approved';
   const shareWhatsApp = () => {
-    if (!existing) return;
+    if (!existing || !canDownloadQuotationPdf(existing)) return;
     void salesApi.quotationPdf(existing.id, existing.quotationNumber);
     const phone = (existing.customerPhone ?? '').replace(/\D/g, '');
     const text = `Quotation ${existing.quotationNumber} for ${existing.customerName ?? 'you'}: ${formatMoney(existing.totalMinor, existing.currency)}. Please find the attached PDF.`;
@@ -364,7 +418,7 @@ function QuotationForm({
                       <td>{i + 1}</td>
                       <td>{l.itemCode || '—'}</td>
                       <td style={{ whiteSpace: 'pre-line' }}>{l.description}</td>
-                      <td className="num">{l.width || l.height ? `${l.width || '—'} × ${l.height || '—'}` : '—'}</td>
+                      <td className="num">{l.opening || (l.width || l.height ? `${l.width || '—'} × ${l.height || '—'}` : '—')}</td>
                       <td className="num">{formatMoney(unit)}</td>
                       <td className="num">{l.quantity}</td>
                       <td className="num">{formatMoney(unit * (Number(l.quantity) || 1))}</td>
@@ -435,9 +489,22 @@ function QuotationForm({
                           {err.description ? <small className="field-error">{err.description}</small> : null}
                         </td>
                         <td className="quote-size">
-                          <input aria-label="Width" inputMode="decimal" placeholder="W" value={line.width} onChange={(e) => setLine(line.key, { width: e.target.value })} />
-                          <span>×</span>
-                          <input aria-label="Height" inputMode="decimal" placeholder="H" value={line.height} onChange={(e) => setLine(line.key, { height: e.target.value })} />
+                          <select
+                            aria-label="Opening"
+                            value={line.opening}
+                            onChange={(e) => setLine(line.key, { opening: e.target.value, width: '', height: '' })}
+                          >
+                            <option value="">Size (W × H)</option>
+                            <option value="LH">LH</option>
+                            <option value="RH">RH</option>
+                          </select>
+                          {line.opening ? null : (
+                            <>
+                              <input aria-label="Width" inputMode="decimal" placeholder="W" value={line.width} onChange={(e) => setLine(line.key, { width: e.target.value })} />
+                              <span>×</span>
+                              <input aria-label="Height" inputMode="decimal" placeholder="H" value={line.height} onChange={(e) => setLine(line.key, { height: e.target.value })} />
+                            </>
+                          )}
                           {err.width || err.height ? <small className="field-error">{err.width ?? err.height}</small> : null}
                         </td>
                         <td>
@@ -469,7 +536,17 @@ function QuotationForm({
                           <strong>{formatMoney(unit * (Number(line.quantity) || 1)).replace('₹', '')}</strong>
                         </td>
                         <td>
-                          <button type="button" className="btn btn-ghost btn-sm" aria-label={`Delete item ${index + 1}`} disabled={lines.length === 1} onClick={() => setLines((ls) => ls.filter((l) => l.key !== line.key))}>
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            aria-label={`Delete item ${index + 1}`}
+                            disabled={lines.length === 1}
+                            onClick={() => {
+                              const nextLines = lines.filter((l) => l.key !== line.key);
+                              setLines(nextLines);
+                              syncTerms(nextLines);
+                            }}
+                          >
                             🗑
                           </button>
                         </td>
@@ -601,10 +678,10 @@ function QuotationForm({
           <button type="button" className="btn btn-ghost" onClick={() => document.getElementById('quote-preview')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
             👁 Preview
           </button>
-          <button type="button" className="btn btn-ghost" disabled={!existing} title={existing ? undefined : 'Save the quotation first'} onClick={() => existing && void salesApi.quotationPdf(existing.id, existing.quotationNumber)}>
+          <button type="button" className="btn btn-ghost" disabled={!canDownloadPdf} title={pdfTitle} onClick={() => existing && void salesApi.quotationPdf(existing.id, existing.quotationNumber)}>
             ⬇ Download PDF
           </button>
-          <button type="button" className="btn btn-whatsapp" disabled={!existing} title={existing ? undefined : 'Save the quotation first'} onClick={shareWhatsApp}>
+          <button type="button" className="btn btn-whatsapp" disabled={!canDownloadPdf} title={pdfTitle} onClick={shareWhatsApp}>
             💬 Share on WhatsApp
           </button>
           {!existing || isDraft(existing) ? (
@@ -630,6 +707,7 @@ function QuotationForm({
           description: l.description,
           width: l.width,
           height: l.height,
+          opening: l.opening,
           quantity: Number(l.quantity) || 1,
           unitPriceMinor: draftUnitPriceMinor(l, step),
         }))}
@@ -663,12 +741,13 @@ function ReadField({ label, value, icon, pill }: { label: string; value: string;
       </div>
     );
   }
+  const empty = value === '—';
   return (
     <div className="field">
       <span>{label}</span>
-      <div className="quote-icon-input quote-icon-input-static">
+      <div className={`quote-icon-input quote-icon-input-static${empty ? ' quote-empty' : ''}`}>
         {icon ? <span aria-hidden>{icon}</span> : null}
-        <span>{value}</span>
+        <span>{empty ? 'Select a lead to view' : value}</span>
       </div>
     </div>
   );

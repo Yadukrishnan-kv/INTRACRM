@@ -1,5 +1,60 @@
 import type { FollowUpType, Lead, LeadDetail } from './types';
 
+/** Kerala's 14 districts — the fixed option list for the lead "District" field. */
+export const KERALA_DISTRICTS: string[] = [
+  'Thiruvananthapuram',
+  'Kollam',
+  'Pathanamthitta',
+  'Alappuzha',
+  'Kottayam',
+  'Idukki',
+  'Ernakulam',
+  'Thrissur',
+  'Palakkad',
+  'Malappuram',
+  'Kozhikode',
+  'Wayanad',
+  'Kannur',
+  'Kasaragod',
+];
+
+/** Fixed chip options for the "Requirement" multi-select; selections are
+ * joined into a single comma-separated string, matching the mobile app. */
+export const LEAD_REQUIREMENT_OPTIONS: string[] = [
+  'Steel Doors',
+  'FRP Doors',
+  'Wooden Doors',
+  'Windows',
+  'Grills',
+  'Gate',
+  'Railing',
+];
+
+/** Fixed chip options for the "Note" multi-select. */
+export const LEAD_NOTE_OPTIONS: string[] = [
+  'Urgent',
+  'Budget Conscious',
+  'Site Visit Needed',
+  'Ready to Purchase',
+  'Repeat Customer',
+  'Price Negotiation',
+];
+
+/** Splits a stored comma-separated chip value back into selected labels. */
+export function parseChipSelection(value: string): Set<string> {
+  return new Set(
+    value
+      .split(',')
+      .map((part) => part.trim())
+      .filter((part) => part.length > 0),
+  );
+}
+
+/** Joins selected chip labels, preserving the options' display order. */
+export function joinChipSelection(options: string[], selected: Set<string>): string {
+  return options.filter((option) => selected.has(option)).join(', ');
+}
+
 /** Editable lead fields as typed in the form (strings, rupees). */
 export type LeadFormState = {
   title: string;
@@ -9,8 +64,10 @@ export type LeadFormState = {
   city: string;
   district: string;
   requirement: string;
+  note: string;
   sourceId: string;
   categoryId: string;
+  productCategoryId: string;
   quality: string;
   estimatedValue: string;
   ownerMembershipId: string;
@@ -27,8 +84,10 @@ export const EMPTY_LEAD_FORM: LeadFormState = {
   city: '',
   district: '',
   requirement: '',
+  note: '',
   sourceId: '',
   categoryId: '',
+  productCategoryId: '',
   quality: '',
   estimatedValue: '',
   ownerMembershipId: '',
@@ -40,15 +99,17 @@ export const EMPTY_LEAD_FORM: LeadFormState = {
 export function formFromLead(lead: LeadDetail): LeadFormState {
   return {
     ...EMPTY_LEAD_FORM,
-    title: lead.title,
+    title: lead.title ?? '',
     customerName: lead.customerName ?? '',
     primaryPhone: lead.primaryPhone ?? '',
     primaryEmail: lead.primaryEmail ?? '',
     city: lead.city ?? '',
     district: lead.district ?? '',
     requirement: lead.requirement ?? '',
+    note: lead.note ?? '',
     sourceId: lead.sourceId ?? '',
     categoryId: lead.categoryId ?? '',
+    productCategoryId: lead.productCategoryId ?? '',
     quality: lead.quality ?? '',
     estimatedValue: lead.estimatedValueMinor == null ? '' : String(Math.round(lead.estimatedValueMinor / 100)),
     ownerMembershipId: lead.ownerMembershipId ?? '',
@@ -85,8 +146,7 @@ export function parseRupees(value: string): number | null | undefined {
 export function validateLeadForm(form: LeadFormState, isEdit: boolean, now = new Date()): Record<string, string> {
   const errors: Record<string, string> = {};
   const title = form.title.trim();
-  if (title.length < 2) errors.title = 'Title must be at least 2 characters';
-  else if (title.length > 160) errors.title = 'Title is too long';
+  if (title.length > 160) errors.title = 'Title is too long';
   if (form.customerName.trim().length > 120) errors.customerName = 'Customer name is too long';
   const phone = phoneError(form.primaryPhone);
   if (phone) errors.primaryPhone = phone;
@@ -95,6 +155,7 @@ export function validateLeadForm(form: LeadFormState, isEdit: boolean, now = new
   if (form.city.trim().length > 80) errors.city = 'City is too long';
   if (form.district.trim().length > 80) errors.district = 'District is too long';
   if (form.requirement.length > 2000) errors.requirement = 'Requirement is too long';
+  if (form.note.length > 2000) errors.note = 'Note is too long';
   if (parseRupees(form.estimatedValue) === undefined) errors.estimatedValueMinor = 'Estimated value must be 0 or more';
   if (!isEdit && !form.ownerMembershipId) errors.ownerMembershipId = 'Assigned staff is required';
   if (!isEdit && form.followUpDueAt) {
@@ -113,16 +174,19 @@ function blank(value: string): string | null {
 
 /** POST /leads body: blank fields are left out (an empty email fails validation). */
 export function createLeadBody(form: LeadFormState): Record<string, unknown> {
-  const body: Record<string, unknown> = { title: form.title.trim() };
+  const body: Record<string, unknown> = {};
   const optional: Array<[string, string | null]> = [
+    ['title', blank(form.title)],
     ['customerName', blank(form.customerName)],
     ['primaryPhone', blank(form.primaryPhone)],
     ['primaryEmail', blank(form.primaryEmail)],
     ['city', blank(form.city)],
     ['district', blank(form.district)],
     ['requirement', blank(form.requirement)],
+    ['note', blank(form.note)],
     ['sourceId', blank(form.sourceId)],
     ['categoryId', blank(form.categoryId)],
+    ['productCategoryId', blank(form.productCategoryId)],
     ['quality', blank(form.quality)],
     ['ownerMembershipId', blank(form.ownerMembershipId)],
   ];
@@ -149,15 +213,17 @@ export function createLeadBody(form: LeadFormState): Record<string, unknown> {
 export function updateLeadBody(form: LeadFormState, version: number): Record<string, unknown> {
   const value = parseRupees(form.estimatedValue);
   return {
-    title: form.title.trim(),
+    title: blank(form.title),
     customerName: blank(form.customerName),
     primaryPhone: blank(form.primaryPhone),
     primaryEmail: blank(form.primaryEmail),
     city: blank(form.city),
     district: blank(form.district),
     requirement: blank(form.requirement),
+    note: blank(form.note),
     sourceId: blank(form.sourceId),
     categoryId: blank(form.categoryId),
+    productCategoryId: blank(form.productCategoryId),
     quality: blank(form.quality),
     estimatedValueMinor: typeof value === 'number' ? value : null,
     ...(blank(form.ownerMembershipId) ? { ownerMembershipId: form.ownerMembershipId } : {}),
@@ -165,8 +231,10 @@ export function updateLeadBody(form: LeadFormState, version: number): Record<str
   };
 }
 
-export function displayName(lead: Pick<Lead, 'customerName' | 'title'>): string {
-  return lead.customerName && lead.customerName.trim() ? lead.customerName : lead.title;
+export function displayName(lead: Pick<Lead, 'customerName' | 'title' | 'leadNumber'>): string {
+  if (lead.customerName && lead.customerName.trim()) return lead.customerName;
+  if (lead.title && lead.title.trim()) return lead.title;
+  return lead.leadNumber;
 }
 
 /** Fills {{customer_name}}-style placeholders the same way the mobile composer does. */
@@ -177,7 +245,7 @@ export function fillMessageTemplate(
 ): string {
   return body
     .replace(/\{\{\s*customer_name\s*\}\}/g, displayName(lead).trim())
-    .replace(/\{\{\s*lead_title\s*\}\}/g, lead.title)
+    .replace(/\{\{\s*lead_title\s*\}\}/g, lead.title ?? '')
     .replace(/\{\{\s*lead_number\s*\}\}/g, lead.leadNumber)
     .replace(/\{\{\s*staff_name\s*\}\}/g, staffName)
     .replace(/\{\{\s*city\s*\}\}/g, lead.city ?? '');

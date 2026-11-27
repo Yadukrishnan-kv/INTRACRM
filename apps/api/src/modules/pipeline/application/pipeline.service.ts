@@ -26,7 +26,7 @@ type BoardLeadRow = Prisma.LeadGetPayload<{ include: typeof boardLeadInclude }>;
 export type PipelineCard = {
   id: string;
   leadNumber: string;
-  title: string;
+  title: string | null;
   customerName: string | null;
   primaryPhone: string | null;
   quality: string | null;

@@ -238,11 +238,18 @@ class _GapList extends StatelessWidget {
       separatorBuilder: (_, _) => const Divider(height: 1),
       itemBuilder: (context, index) {
         final item = gaps[index];
+        final hasCustomerName =
+            item.leadCustomerName != null && item.leadCustomerName!.trim().isNotEmpty;
         return ListTile(
           leading: const Icon(Icons.person_search_outlined),
-          title: Text(item.leadTitle),
+          title: Text(hasCustomerName ? item.leadCustomerName! : item.leadTitle),
           subtitle: Text(
-            [item.leadNumber, if (item.ownerName != null) item.ownerName!].join(' · '),
+            [
+              if (hasCustomerName) item.leadTitle,
+              if (item.leadLocationLabel != null) item.leadLocationLabel!,
+              item.leadNumber,
+              if (item.ownerName != null) item.ownerName!,
+            ].join(' · '),
           ),
           onTap: () => context.push(AppRoutes.leadDetailPath(item.leadId)),
         );
@@ -260,8 +267,12 @@ class _FollowUpTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final due = item.dueAt.toLocal().toString().substring(0, 16);
     final lead = [
+      if (item.leadCustomerName != null && item.leadCustomerName!.trim().isNotEmpty)
+        item.leadCustomerName!
+      else if (item.leadTitle != null)
+        item.leadTitle!,
+      if (item.leadLocationLabel != null) item.leadLocationLabel!,
       if (item.leadNumber != null) item.leadNumber!,
-      if (item.leadTitle != null) item.leadTitle!,
     ].join(' · ');
     final bucket = item.engineBucket;
     return ListTile(

@@ -562,7 +562,7 @@ export function TimelineItem({ event, showLead }: { event: TimelineEvent; showLe
         </div>
         {showLead && event.lead ? (
           <Link to={`/leads/${event.lead.id}`} className="small">
-            {event.lead.leadNumber} · {event.lead.customerName || event.lead.title}
+            {event.lead.leadNumber} · {event.lead.customerName || event.lead.title || event.lead.leadNumber}
           </Link>
         ) : null}
         {event.subject && event.title && event.subject !== event.title ? <div className="small">{event.subject}</div> : null}

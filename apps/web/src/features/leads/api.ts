@@ -24,6 +24,7 @@ import type {
   StageChange,
   TimelineCatalogItem,
   TimelineEvent,
+  TimelineSummaryItem,
   TrackRow,
 } from './types';
 
@@ -47,7 +48,8 @@ export const leadKeys = {
   detail: (leadId: string) => ['lead', leadId] as const,
   sub: (leadId: string, part: string) => ['lead', leadId, part] as const,
   board: ['leads', 'pipeline-board'] as const,
-  timeline: (eventCode: string) => ['timeline', eventCode] as const,
+  timeline: (filters: TimelineFilters) => ['timeline', filters] as const,
+  timelineSummary: (filters: TimelineFilters) => ['timeline', 'summary', filters] as const,
 };
 
 export const leadsApi = {
@@ -95,10 +97,14 @@ export const leadsApi = {
     request<TimelineEvent[]>(`/leads/${id(leadId)}/timeline`, { query: { cursor, limit: 50 } }),
 };
 
+export type TimelineFilters = { eventCode?: string; membershipId?: string; from?: string; to?: string };
+
 export const timelineApi = {
   catalog: () => data(request<TimelineCatalogItem[]>('/timeline/catalog')),
-  list: (eventCode: string | undefined, cursor?: string) =>
-    request<TimelineEvent[]>('/timeline', { query: { eventCode, cursor, limit: 30 } }),
+  list: (filters: TimelineFilters, cursor?: string) =>
+    request<TimelineEvent[]>('/timeline', { query: { ...filters, cursor, limit: 30 } }),
+  summary: (filters: Omit<TimelineFilters, 'eventCode'>) =>
+    data(request<TimelineSummaryItem[]>('/timeline/summary', { query: { ...filters } })),
 };
 
 export const searchApi = {

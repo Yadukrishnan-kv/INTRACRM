@@ -16,6 +16,7 @@ import {
   CreateSiteVisitRequest,
   SendQuotationRequest,
   TimelineQuery,
+  TimelineSummaryQuery,
 } from '../interface/http/dto/timeline.dto';
 import { TimelineWriter } from './timeline.writer';
 
@@ -38,6 +39,15 @@ export class TimelineService {
       deletedAt: null,
       ...(query.leadId ? { leadId: query.leadId } : {}),
       ...(query.eventCode ? { eventCode: query.eventCode } : {}),
+      ...(query.membershipId ? { performedByMembershipId: query.membershipId } : {}),
+      ...(query.from || query.to
+        ? {
+            occurredAt: {
+              ...(query.from ? { gte: new Date(query.from) } : {}),
+              ...(query.to ? { lt: new Date(query.to) } : {}),
+            },
+          }
+        : {}),
     };
     if (query.leadId) {
       await this.requireLead(tenantId, query.leadId);
@@ -103,6 +113,36 @@ export class TimelineService {
             : null,
       }),
     };
+  }
+
+  /** Counts, by activity type, for one employee's day (or any date range) — the daily-activity-log breakdown. */
+  async summary(actor: AuthUser, query: TimelineSummaryQuery) {
+    const tenantId = this.requireTenant(actor);
+    const where: Prisma.LeadActivityWhereInput = {
+      tenantId,
+      deletedAt: null,
+      ...(query.membershipId ? { performedByMembershipId: query.membershipId } : {}),
+      ...(query.from || query.to
+        ? {
+            occurredAt: {
+              ...(query.from ? { gte: new Date(query.from) } : {}),
+              ...(query.to ? { lt: new Date(query.to) } : {}),
+            },
+          }
+        : {}),
+    };
+    const rows = await this.prisma.leadActivity.groupBy({
+      by: ['eventCode'],
+      where,
+      _count: { _all: true },
+    });
+    return rows
+      .map((row) => ({
+        eventCode: row.eventCode,
+        title: titleForEvent(row.eventCode),
+        count: row._count._all,
+      }))
+      .sort((a, b) => b.count - a.count);
   }
 
   async addSiteVisit(actor: AuthUser, leadId: string, dto: CreateSiteVisitRequest) {

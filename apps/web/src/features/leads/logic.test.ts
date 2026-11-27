@@ -23,10 +23,12 @@ import {
 const form = (patch: Partial<LeadFormState> = {}): LeadFormState => ({ ...EMPTY_LEAD_FORM, title: 'Solar 5kW', ownerMembershipId: 'm1', ...patch });
 
 describe('lead form validation', () => {
-  it('requires a 2+ char title and an owner on create only', () => {
-    expect(validateLeadForm(form({ title: 'a', ownerMembershipId: '' }), false)).toEqual({
-      title: 'Title must be at least 2 characters',
+  it('requires an owner on create only; title is optional', () => {
+    expect(validateLeadForm(form({ title: '', ownerMembershipId: '' }), false)).toEqual({
       ownerMembershipId: 'Assigned staff is required',
+    });
+    expect(validateLeadForm(form({ title: 'a'.repeat(161) }), false)).toEqual({
+      title: 'Title is too long',
     });
     expect(validateLeadForm(form({ ownerMembershipId: '' }), true)).toEqual({});
   });

@@ -46,6 +46,7 @@ class AuthUser {
   bool get canReadQuotation => can('quotation:read');
   bool get canSendQuotation => can('quotation:send');
   bool get canAcceptQuotation => can('quotation:accept');
+  bool get canManageWonQuotation => can('quotation:manage_won');
   bool get canReadTarget => can('target:read');
   bool get canManageTarget => can('target:manage');
   bool get canReadPerformance => can('performance:read');

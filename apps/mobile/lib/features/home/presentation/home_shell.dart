@@ -26,6 +26,9 @@ class HomeShell extends ConsumerWidget {
       AppRoutes.settings,
     };
     final showDock = rootTabs.contains(path);
+    // The Leads tab has its own labeled "Add Lead" FAB (lead_list_page.dart),
+    // so the shell's round dock FAB would otherwise duplicate it.
+    final showFab = showDock && path != AppRoutes.leads;
     return Scaffold(
       body: Column(
         children: [
@@ -84,7 +87,7 @@ class HomeShell extends ConsumerWidget {
         ],
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
-      floatingActionButton: showDock && canCreate
+      floatingActionButton: showFab && canCreate
           ? FloatingActionButton(
               heroTag: 'fab-home-shell',
               onPressed: () => context.push(AppRoutes.leadCreate),

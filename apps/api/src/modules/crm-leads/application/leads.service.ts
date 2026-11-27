@@ -3,6 +3,8 @@ import { ActivityType, FollowUpStatus, Prisma } from '@prisma/client';
 import { AuthUser } from '../../../common/auth/current-user.decorator';
 import { AppException } from '../../../common/exceptions/app.exception';
 import { ErrorCodes } from '../../../common/exceptions/error-codes';
+import { AccessPolicy } from '../../identity/domain/access.policy';
+import { PERMISSION } from '../../identity/domain/system-roles';
 import {
   buildPageMeta,
   decodeCursor,
@@ -43,6 +45,7 @@ export type { FollowUpView };
 const leadInclude = {
   source: true,
   category: true,
+  productCategory: { select: { id: true, name: true, termsText: true, specTemplate: true } },
   stage: true,
   owner: { include: { user: true } },
   followUps: {
@@ -81,17 +84,22 @@ export type StaffLookup = {
 export type LeadView = {
   id: string;
   leadNumber: string;
-  title: string;
+  title: string | null;
   customerName: string | null;
   primaryPhone: string | null;
   primaryEmail: string | null;
   city: string | null;
   district: string | null;
   requirement: string | null;
+  note: string | null;
   sourceId: string | null;
   sourceName: string | null;
   categoryId: string | null;
   categoryName: string | null;
+  productCategoryId: string | null;
+  productCategoryName: string | null;
+  productCategoryTermsText: string | null;
+  productCategorySpecTemplate: { label: string; value: string }[];
   quality: string | null;
   estimatedValueMinor: number | null;
   currency: string;
@@ -140,12 +148,16 @@ export class LeadsService {
   async lookups(actor: AuthUser) {
     const tenantId = this.requireTenant(actor);
     await this.catalog.ensureDefaults(tenantId, actor.userId);
-    const [sources, categories, pipelines, staff, qualities] = await Promise.all([
+    const [sources, categories, productCategories, pipelines, staff, qualities] = await Promise.all([
       this.prisma.leadSource.findMany({
         where: { tenantId, deletedAt: null, isActive: true },
         orderBy: { sortOrder: 'asc' },
       }),
       this.prisma.leadCategory.findMany({
+        where: { tenantId, deletedAt: null, isActive: true },
+        orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+      }),
+      this.prisma.productCategory.findMany({
         where: { tenantId, deletedAt: null, isActive: true },
         orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
       }),
@@ -173,6 +185,7 @@ export class LeadsService {
       qualities: qualities.map((row) => ({ code: row.code, name: row.name })),
       sources: sources.map((row) => ({ id: row.id, code: row.code, name: row.name })),
       categories: categories.map((row) => ({ id: row.id, code: row.code, name: row.name })),
+      productCategories: productCategories.map((row) => ({ id: row.id, code: row.code, name: row.name })),
       pipelines: pipelines.map((pipeline) => ({
         id: pipeline.id,
         name: pipeline.name,
@@ -277,12 +290,18 @@ export class LeadsService {
         errors: [{ field: 'ownerMembershipId', code: 'required', message: 'Assigned staff is required' }],
       });
     }
+    if (dto.ownerMembershipId && dto.ownerMembershipId !== actor.membershipId) {
+      this.requireAssignPermission(actor);
+    }
     await this.requireActiveStaff(tenantId, ownerId);
     if (dto.sourceId) {
       await this.requireSource(tenantId, dto.sourceId);
     }
     if (dto.categoryId) {
       await this.requireCategory(tenantId, dto.categoryId);
+    }
+    if (dto.productCategoryId) {
+      await this.requireProductCategory(tenantId, dto.productCategoryId);
     }
     const quality = dto.quality ? await this.requireQuality(tenantId, dto.quality) : null;
 
@@ -304,15 +323,17 @@ export class LeadsService {
         data: {
           tenantId,
           leadNumber: numberRow.number,
-          title: dto.title.trim(),
+          title: emptyToNull(dto.title),
           customerName: emptyToNull(dto.customerName),
           requirement: emptyToNull(dto.requirement),
+          note: emptyToNull(dto.note),
           primaryPhone: phone,
           primaryEmail: emptyToNull(dto.primaryEmail)?.toLowerCase() ?? null,
           city: emptyToNull(dto.city),
           district: emptyToNull(dto.district),
           sourceId: dto.sourceId ?? null,
           categoryId: dto.categoryId ?? null,
+          productCategoryId: dto.productCategoryId ?? null,
           pipelineId: pipeline.id,
           stageId: firstStage.id,
           ownerMembershipId: ownerId,
@@ -427,19 +448,24 @@ export class LeadsService {
     if (dto.categoryId) {
       await this.requireCategory(tenantId, dto.categoryId);
     }
+    if (dto.productCategoryId) {
+      await this.requireProductCategory(tenantId, dto.productCategoryId);
+    }
     if (dto.quality) {
       await this.requireQuality(tenantId, dto.quality);
     }
     if (dto.ownerMembershipId && dto.ownerMembershipId !== current.ownerMembershipId) {
+      this.requireAssignPermission(actor);
       await this.requireActiveStaff(tenantId, dto.ownerMembershipId);
     }
 
     const next = {
-      title: dto.title?.trim() ?? current.title,
+      title: dto.title === undefined ? current.title : emptyToNull(dto.title),
       customerName:
         dto.customerName === undefined ? current.customerName : emptyToNull(dto.customerName),
       requirement:
         dto.requirement === undefined ? current.requirement : emptyToNull(dto.requirement),
+      note: dto.note === undefined ? current.note : emptyToNull(dto.note),
       primaryPhone: phone,
       primaryEmail:
         dto.primaryEmail === undefined
@@ -459,6 +485,7 @@ export class LeadsService {
         title: current.title,
         customerName: current.customerName,
         requirement: current.requirement,
+        note: current.note,
         primaryPhone: current.primaryPhone,
         primaryEmail: current.primaryEmail,
         city: current.city,
@@ -477,12 +504,15 @@ export class LeadsService {
           title: next.title,
           customerName: next.customerName,
           requirement: next.requirement,
+          note: next.note,
           primaryPhone: next.primaryPhone,
           primaryEmail: next.primaryEmail,
           city: next.city,
           district: next.district,
           sourceId: next.sourceId,
           categoryId: dto.categoryId === undefined ? current.categoryId : dto.categoryId,
+          productCategoryId:
+            dto.productCategoryId === undefined ? current.productCategoryId : dto.productCategoryId,
           quality: next.quality ?? null,
           estimatedValueMinor:
             next.estimatedValueMinor == null ? null : BigInt(next.estimatedValueMinor),
@@ -908,10 +938,20 @@ export class LeadsService {
       leadId: params.leadId,
       actor: params.actor,
       type: ActivityType.system,
-      eventCode: 'system',
+      eventCode: TIMELINE_EVENT.leadReassigned,
       subject: 'Lead assigned',
       body: `Assigned to ${assignee?.user.fullName ?? params.to}.`,
     });
+  }
+
+  /** Only Admin/Manager-level roles (holders of lead:assign) may decide who owns a lead. */
+  private requireAssignPermission(actor: AuthUser) {
+    if (!AccessPolicy.has(actor.permissions ?? [], PERMISSION.leadAssign)) {
+      throw new AppException(HttpStatus.FORBIDDEN, 'Permission denied', {
+        code: ErrorCodes.FORBIDDEN,
+        detail: 'Only an Admin or Manager can assign leads to another employee.',
+      });
+    }
   }
 
   private async requireLead(tenantId: string, leadId: string): Promise<LeadDetailRow> {
@@ -950,7 +990,7 @@ export class LeadsService {
     tenantId: string;
     leadId: string;
     leadNumber: string;
-    title: string;
+    title: string | null;
     ownerMembershipId: string;
     actorUserId: string;
   }) {
@@ -971,7 +1011,7 @@ export class LeadsService {
       userId: owner.userId,
       eventType: NOTIFICATION_EVENT.leadAssigned,
       title: event?.defaultTitle ?? 'Lead Assigned',
-      body: `${params.leadNumber} · ${params.title}`,
+      body: params.title ? `${params.leadNumber} · ${params.title}` : params.leadNumber,
       resourceType: 'lead',
       resourceId: params.leadId,
     });
@@ -988,6 +1028,21 @@ export class LeadsService {
       });
     }
     return quality.code;
+  }
+
+  private async requireProductCategory(tenantId: string, categoryId: string) {
+    const category = await this.prisma.productCategory.findFirst({
+      where: { id: categoryId, tenantId, deletedAt: null, isActive: true },
+    });
+    if (!category) {
+      throw new AppException(HttpStatus.UNPROCESSABLE_ENTITY, 'Product category is not valid', {
+        code: ErrorCodes.VALIDATION_ERROR,
+        errors: [
+          { field: 'productCategoryId', code: 'invalid', message: 'Choose an active product category.' },
+        ],
+      });
+    }
+    return category;
   }
 
   private async requireCategory(tenantId: string, categoryId: string) {
@@ -1055,10 +1110,15 @@ export class LeadsService {
       city: row.city,
       district: row.district,
       requirement: row.requirement,
+      note: row.note,
       sourceId: row.sourceId,
       sourceName: row.source?.name ?? null,
       categoryId: row.categoryId,
       categoryName: row.category?.name ?? null,
+      productCategoryId: row.productCategoryId,
+      productCategoryName: row.productCategory?.name ?? null,
+      productCategoryTermsText: row.productCategory?.termsText ?? null,
+      productCategorySpecTemplate: parseSpecTemplate(row.productCategory?.specTemplate),
       quality: row.quality,
       estimatedValueMinor: toMinorNumber(row.estimatedValueMinor),
       currency: row.currency,
@@ -1107,6 +1167,16 @@ export class LeadsService {
       actorName: row.actor?.user.fullName ?? null,
     };
   }
+}
+
+/** Mirrors catalog's parseCategorySpecTemplate: trims rows, drops blank labels. */
+function parseSpecTemplate(value: unknown): { label: string; value: string }[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((raw) => {
+    const row = raw as { label?: unknown; value?: unknown } | null;
+    if (!row || typeof row.label !== 'string' || !row.label.trim()) return [];
+    return [{ label: row.label.trim(), value: typeof row.value === 'string' ? row.value.trim() : '' }];
+  });
 }
 
 function emptyToNull(value?: string | null): string | null {

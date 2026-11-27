@@ -79,7 +79,7 @@ export type SiteVisitMappedRow = {
   lead?: {
     id: string;
     leadNumber: string;
-    title: string;
+    title: string | null;
     customerName: string | null;
   } | null;
   photos?: Array<{

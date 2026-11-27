@@ -134,24 +134,66 @@
 .quote-details { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
 
 /* Read-only / icon-prefixed fields in the Quotation Details card. */
-.quote-icon-input { min-height: 38px; display: flex; align-items: center; gap: 8px; padding: 0 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--card); }
+.quote-icon-input {
+  min-height: 40px; display: flex; align-items: center; gap: 9px; padding: 0 12px;
+  border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--card);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.quote-icon-input:hover { border-color: #b9c7c2; }
 .quote-icon-input:focus-within { border-color: var(--teal); box-shadow: var(--focus); }
-.quote-icon-input > span:first-child { flex: none; opacity: 0.8; font-size: 0.95rem; }
-.quote-icon-input input, .quote-icon-input select { border: 0; background: transparent; padding: 0; min-height: 0; flex: 1 1 auto; min-width: 0; color: inherit; font: inherit; }
-.quote-icon-input input:focus, .quote-icon-input select:focus { outline: none; box-shadow: none; }
-.quote-icon-input-static { background: var(--bg, #f6f8f8); font-weight: 600; overflow-wrap: anywhere; }
-.quote-icon-input-static span:last-child { overflow-wrap: anywhere; }
-.quote-pill { display: inline-flex; align-self: flex-start; align-items: center; min-height: 38px; padding: 0 14px; border-radius: var(--radius-sm); background: var(--teal-soft); color: var(--teal-dark); font-weight: 700; }
+.quote-icon-input > span:first-child { flex: none; opacity: 0.75; font-size: 1rem; line-height: 1; }
+/* `.field` qualifies these so they outrank styles.css's `.field input`/`.field select` (same
+   specificity otherwise) regardless of CSS import order — without it the native control kept
+   its own border/background/padding, rendering as a second boxed control nested inside this one. */
+.field .quote-icon-input input, .field .quote-icon-input select {
+  border: 0; background: transparent; padding: 0; min-height: 0; flex: 1 1 auto; min-width: 0;
+  height: 100%; color: var(--text); font: inherit;
+}
+.field .quote-icon-input input:focus, .field .quote-icon-input select:focus { outline: none; box-shadow: none; }
 
-.quote-items th { font-size: 0.78rem; white-space: nowrap; }
-.quote-items td { vertical-align: top; }
-.quote-items input, .quote-items select, .quote-items textarea { width: 100%; min-width: 0; font: inherit; padding: 6px 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--card); color: var(--text); }
-.quote-items td.num input { text-align: right; max-width: 110px; margin-left: auto; display: block; }
-.quote-desc { min-width: 240px; display: flex; flex-direction: column; gap: 4px; }
-.quote-size { min-width: 130px; white-space: nowrap; }
-.quote-size input { width: 56px; display: inline-block; }
+/* <input type="date"> ignores `color` on its text in some browsers and the
+   calendar glyph sits flush against the edge; give it room and a pointer cursor. */
+.quote-icon-input input[type='date'] { cursor: pointer; color-scheme: light; }
+.quote-icon-input input[type='date']::-webkit-calendar-picker-indicator {
+  cursor: pointer; opacity: 0.55; padding: 2px; margin-left: 6px; border-radius: 4px;
+}
+.quote-icon-input input[type='date']::-webkit-calendar-picker-indicator:hover { opacity: 0.9; background: var(--canvas); }
+
+/* Plain <select> chrome looks like a second nested input/box; flatten it to one control. */
+.field .quote-icon-input select {
+  appearance: none; cursor: pointer; padding-right: 20px;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%235f6b68' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'><path d='M4 6l4 4 4-4'/></svg>");
+  background-repeat: no-repeat; background-position: right center; background-size: 13px;
+}
+.quote-icon-input select option { color: var(--text); background: var(--card); }
+
+/* Read-only lead fields (Customer Name, Mobile, Location, District): calmer fill,
+   clear label-to-value contrast, and an obvious muted state before a lead is chosen. */
+.quote-icon-input-static { background: var(--canvas); font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+.quote-icon-input-static span:last-child { overflow-wrap: anywhere; }
+.quote-icon-input-static.quote-empty { font-weight: 500; }
+.quote-icon-input-static.quote-empty span:last-child { color: var(--muted); font-style: italic; }
+.quote-pill { display: inline-flex; align-self: flex-start; align-items: center; min-height: 40px; padding: 0 14px; border-radius: var(--radius-sm); background: var(--teal-soft); color: var(--teal-dark); font-weight: 700; }
+
+/* Item Details table. */
+.quote-items { border-collapse: separate; border-spacing: 0; }
+.quote-items thead th { background: var(--canvas); font-size: 0.76rem; font-weight: 700; white-space: nowrap; padding: 10px 10px; }
+.quote-items tbody td { vertical-align: top; padding: 10px; border-bottom: 1px solid var(--border); }
+.quote-items tbody tr:hover td { background: var(--canvas); }
+.quote-items tbody tr:last-child td { border-bottom: 0; }
+.quote-items input, .quote-items select, .quote-items textarea {
+  width: 100%; min-width: 0; font: inherit; padding: 7px 9px; border: 1px solid var(--border);
+  border-radius: var(--radius-sm); background: var(--card); color: var(--text); transition: border-color 0.15s, box-shadow 0.15s;
+}
+.quote-items input:hover, .quote-items select:hover, .quote-items textarea:hover { border-color: #b9c7c2; }
+.quote-items input:focus, .quote-items select:focus, .quote-items textarea:focus { outline: none; border-color: var(--teal); box-shadow: var(--focus); }
+.quote-items td.num input { text-align: right; max-width: 130px; margin-left: auto; display: block; }
+.quote-items td.num strong { font-variant-numeric: tabular-nums; }
+.quote-desc { min-width: 240px; display: flex; flex-direction: column; gap: 6px; }
+.quote-size { min-width: 140px; white-space: nowrap; }
+.quote-size input { width: 60px; display: inline-block; }
 .quote-size span { margin: 0 4px; color: var(--muted); }
-.quote-formula { margin: 0; padding: 8px 12px; border-radius: var(--radius-sm); background: var(--teal-soft); color: var(--teal-dark); font-size: 0.82rem; }
+.quote-formula { margin: 0; padding: 10px 14px; border-radius: var(--radius-sm); background: var(--teal-soft); color: var(--teal-dark); font-size: 0.82rem; line-height: 1.6; }
 .quote-formula br + * { font-size: 0.78rem; opacity: 0.9; }
 
 /* Additional Charges: the four standard rows (Transportation/Installation/Unloading/Other) get an icon and a plain amount input; extra custom charges keep the full editable row below them. */

@@ -13,6 +13,7 @@ import '../../../design_system/tokens/app_colors.dart';
 import '../../../design_system/tokens/app_spacing.dart';
 import '../../../l10n/app_strings.dart';
 import '../../leads/application/lead_list_controller.dart';
+import '../../leads/domain/lead.dart';
 import '../application/quotation_providers.dart';
 import '../domain/quotation.dart';
 import '../domain/quotation_totals.dart';
@@ -47,6 +48,7 @@ class _LineDraft {
     description.text = item.description;
     width.text = item.width == null ? '' : '${item.width}';
     height.text = item.height == null ? '' : '${item.height}';
+    opening = item.opening;
     unit.text = item.unit;
     quantity.text = '${item.quantity}';
     productId = item.productId;
@@ -67,6 +69,9 @@ class _LineDraft {
   final margin = TextEditingController();
   final unitPrice = TextEditingController();
   String? productId;
+
+  /// Door opening hand ('LH' or 'RH'). Mutually exclusive with width/height.
+  String? opening;
 
   bool get hasPurchase => purchase.text.trim().isNotEmpty;
   int get qty => int.tryParse(quantity.text.trim()) ?? 1;
@@ -95,8 +100,12 @@ class _LineDraft {
       if (itemCode.text.trim().isNotEmpty) 'itemCode': itemCode.text.trim(),
       'description': desc,
       'quantity': qty,
-      if (double.tryParse(width.text.trim()) != null) 'width': double.parse(width.text.trim()),
-      if (double.tryParse(height.text.trim()) != null) 'height': double.parse(height.text.trim()),
+      if (opening != null)
+        'opening': opening
+      else ...{
+        if (double.tryParse(width.text.trim()) != null) 'width': double.parse(width.text.trim()),
+        if (double.tryParse(height.text.trim()) != null) 'height': double.parse(height.text.trim()),
+      },
       'unit': unit.text.trim().isEmpty ? 'Nos' : unit.text.trim(),
       'taxBps': taxBps,
       if (hasPurchase) ...{
@@ -162,6 +171,14 @@ class _QuotationFormPageState extends ConsumerState<QuotationFormPage> {
   var _charges = [for (final label in _chargePresets) _ChargeDraft(label)];
   var _specs = <_SpecDraft>[];
   List<QuotationProduct> _products = const [];
+  String _defaultTerms = '';
+  List<QuotationSpec> _defaultSpecs = const [];
+
+  /// Terms text we last auto-filled, so a manual edit is never silently overwritten.
+  String _termsAuto = '';
+
+  /// Specs we last auto-filled, so a manual edit is never silently overwritten.
+  List<QuotationSpec> _specsAuto = const [];
 
   @override
   void initState() {
@@ -178,6 +195,8 @@ class _QuotationFormPageState extends ConsumerState<QuotationFormPage> {
         _products = cat.products;
         _roundingStep = cat.roundingStepMinor;
         _gstPct.text = '${cat.defaultGstBps / 100}'.replaceAll(RegExp(r'\.0$'), '');
+        _defaultTerms = cat.defaultTerms;
+        _defaultSpecs = cat.defaultSpecs;
       }
       if (widget.quotationId != null) {
         setState(() => _loading = true);
@@ -190,6 +209,7 @@ class _QuotationFormPageState extends ConsumerState<QuotationFormPage> {
           _title.text = quote.title ?? '';
           _notes.text = quote.notes ?? '';
           _terms.text = quote.terms ?? '';
+          _termsAuto = _terms.text;
           _leadId = quote.leadId;
           _validUntil = DateTime.tryParse(quote.validUntilOn ?? '');
           _expectedClose = DateTime.tryParse(quote.expectedCloseOn ?? '');
@@ -223,7 +243,9 @@ class _QuotationFormPageState extends ConsumerState<QuotationFormPage> {
         }
       } else if (cat != null) {
         _terms.text = cat.defaultTerms;
-        _specs = [for (final s in cat.defaultSpecs) _SpecDraft(s.label, s.value)];
+        _termsAuto = cat.defaultTerms;
+        _syncTerms();
+        _syncSpecs();
       }
       if (mounted) {
         setState(() => _loading = false);
@@ -375,24 +397,84 @@ class _QuotationFormPageState extends ConsumerState<QuotationFormPage> {
   void _applyProduct(_LineDraft line, String? productId) {
     setState(() {
       line.productId = productId;
-      if (productId == null) {
-        return;
+      if (productId != null) {
+        for (final product in _products) {
+          if (product.id != productId) {
+            continue;
+          }
+          if (line.description.text.trim().isEmpty) {
+            line.description.text = product.name;
+          }
+          if (line.itemCode.text.trim().isEmpty && product.sku != null) {
+            line.itemCode.text = product.sku!;
+          }
+          if (product.unitPriceMinor != null && !line.hasPurchase) {
+            line.unitPrice.text = _rupees(product.unitPriceMinor!);
+          }
+        }
       }
-      for (final product in _products) {
-        if (product.id != productId) {
-          continue;
-        }
-        if (line.description.text.trim().isEmpty) {
-          line.description.text = product.name;
-        }
-        if (line.itemCode.text.trim().isEmpty && product.sku != null) {
-          line.itemCode.text = product.sku!;
-        }
-        if (product.unitPriceMinor != null && !line.hasPurchase) {
-          line.unitPrice.text = _rupees(product.unitPriceMinor!);
-        }
-      }
+      _syncTerms();
     });
+  }
+
+  Lead? get _selectedLead {
+    final leads = ref.read(leadListControllerProvider).value?.valueOrNull?.items ?? const <Lead>[];
+    for (final lead in leads) {
+      if (lead.id == _leadId) {
+        return lead;
+      }
+    }
+    return null;
+  }
+
+  /// Recomputes terms from the selected lead's product category and the categories of
+  /// currently selected products, unless the terms field has been manually edited away
+  /// from the last auto value.
+  void _syncTerms() {
+    final lead = _selectedLead;
+    final computed = categoryTermsFromProductIds(
+      [for (final l in _lines) l.productId],
+      _products,
+      leadCategoryId: lead?.productCategoryId,
+      leadCategoryTermsText: lead?.productCategoryTermsText,
+    );
+    final next = computed.isNotEmpty ? computed : _defaultTerms;
+    if (_terms.text.trim().isNotEmpty && _terms.text != _termsAuto) {
+      return;
+    }
+    _termsAuto = next;
+    _terms.text = next;
+  }
+
+  /// Recomputes spec rows from the selected lead's product category template
+  /// (falling back to the tenant default), unless the specs have been
+  /// manually edited away from the last auto-filled values.
+  void _syncSpecs() {
+    final lead = _selectedLead;
+    final template = (lead != null && lead.productCategorySpecTemplate.isNotEmpty)
+        ? [for (final row in lead.productCategorySpecTemplate) QuotationSpec(label: row.label, value: row.value)]
+        : _defaultSpecs;
+    final current = [for (final s in _specs) QuotationSpec(label: s.label.text, value: s.value.text)];
+    if (current.isNotEmpty && !_specsMatch(current, _specsAuto)) {
+      return;
+    }
+    for (final s in _specs) {
+      s.dispose();
+    }
+    _specs = [for (final row in template) _SpecDraft(row.label, row.value)];
+    _specsAuto = template;
+  }
+
+  bool _specsMatch(List<QuotationSpec> a, List<QuotationSpec> b) {
+    if (a.length != b.length) {
+      return false;
+    }
+    for (var i = 0; i < a.length; i++) {
+      if (a[i].label != b[i].label || a[i].value != b[i].value) {
+        return false;
+      }
+    }
+    return true;
   }
 
   Widget _field(TextEditingController controller, String label,
@@ -481,7 +563,9 @@ class _QuotationFormPageState extends ConsumerState<QuotationFormPage> {
         child: ListTile(
           title: Text('${line.itemCode.text.isEmpty ? '' : '${line.itemCode.text} · '}${line.description.text}'),
           subtitle: Text([
-            if (line.width.text.isNotEmpty || line.height.text.isNotEmpty)
+            if (line.opening != null)
+              line.opening!
+            else if (line.width.text.isNotEmpty || line.height.text.isNotEmpty)
               '${line.width.text.isEmpty ? '—' : line.width.text} × ${line.height.text.isEmpty ? '—' : line.height.text}',
             'Qty ${line.qty}',
             _money(unit),
@@ -507,11 +591,34 @@ class _QuotationFormPageState extends ConsumerState<QuotationFormPage> {
             const SizedBox(height: AppSpacing.sm),
             _field(line.description, 'Description (one point per line)', maxLines: 4),
             const SizedBox(height: AppSpacing.sm),
-            Row(children: [
-              Expanded(child: _field(line.width, 'Width', keyboardType: _decimal)),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(child: _field(line.height, 'Height', keyboardType: _decimal)),
-            ]),
+            Wrap(
+              spacing: AppSpacing.xs,
+              children: [
+                ChoiceChip(
+                  label: const Text('Size (W × H)'),
+                  selected: line.opening == null,
+                  onSelected: (_) => setState(() => line.opening = null),
+                ),
+                for (final hand in const ['LH', 'RH'])
+                  ChoiceChip(
+                    label: Text(hand),
+                    selected: line.opening == hand,
+                    onSelected: (_) => setState(() {
+                      line.opening = hand;
+                      line.width.clear();
+                      line.height.clear();
+                    }),
+                  ),
+              ],
+            ),
+            if (line.opening == null) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Row(children: [
+                Expanded(child: _field(line.width, 'Width', keyboardType: _decimal)),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(child: _field(line.height, 'Height', keyboardType: _decimal)),
+              ]),
+            ],
             const SizedBox(height: AppSpacing.sm),
             Row(children: [
               Expanded(child: _field(line.unit, 'Unit')),
@@ -546,6 +653,7 @@ class _QuotationFormPageState extends ConsumerState<QuotationFormPage> {
                       : () => setState(() {
                             _lines[index].dispose();
                             _lines = [..._lines]..removeAt(index);
+                            _syncTerms();
                           }),
                   child: const Text(AppStrings.deleteLine),
                 ),
@@ -597,9 +705,13 @@ class _QuotationFormPageState extends ConsumerState<QuotationFormPage> {
                     decoration: const InputDecoration(labelText: AppStrings.leads),
                     items: [
                       for (final lead in leads)
-                        DropdownMenuItem(value: lead.id, child: Text('${lead.leadNumber} ${lead.title}')),
+                        DropdownMenuItem(value: lead.id, child: Text('${lead.leadNumber} ${lead.title ?? lead.customerName ?? ''}')),
                     ],
-                    onChanged: (value) => setState(() => _leadId = value),
+                    onChanged: (value) => setState(() {
+                          _leadId = value;
+                          _syncTerms();
+                          _syncSpecs();
+                        }),
                   ),
                 const SizedBox(height: AppSpacing.md),
                 AppTextField(controller: _title, label: AppStrings.quotationTitle),

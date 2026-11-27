@@ -209,12 +209,12 @@ function DetailsTab({ lead, onChangeStage, onMarkLost }: { lead: LeadDetail; onC
     ['Category', lead.categoryName ?? '—'],
     ['Lead source', lead.sourceName ?? '—'],
     ['Assigned staff', lead.ownerName ?? <span className="muted">Unassigned</span>],
-    ['Product interest', lead.title],
+    ['Product interest', lead.title ?? '—'],
     ['Lead value (est.)', formatMoney(lead.estimatedValueMinor, lead.currency)],
     ['Lead quality', lead.quality ? <Badge value={humanize(lead.quality)} tone={qualityTone(lead.quality)} /> : '—'],
     ['Phone', lead.primaryPhone ? <a href={`tel:${lead.primaryPhone}`}>{lead.primaryPhone}</a> : '—'],
     ['Email', lead.primaryEmail ? <a href={`mailto:${lead.primaryEmail}`}>{lead.primaryEmail}</a> : '—'],
-    ['City', lead.city ?? '—'],
+    ['Location', [lead.city, lead.district].filter(Boolean).join(', ') || '—'],
     ['Created on', formatDate(lead.createdAt)],
     ['Next follow-up', lead.nextFollowUpAt ? formatDateTime(lead.nextFollowUpAt) : 'Not scheduled'],
     ['Last activity', formatDateTime(lead.lastActivityAt)],
@@ -236,6 +236,12 @@ function DetailsTab({ lead, onChangeStage, onMarkLost }: { lead: LeadDetail; onC
           <>
             <h3>Requirement</h3>
             <p className="prewrap">{lead.requirement}</p>
+          </>
+        ) : null}
+        {lead.note ? (
+          <>
+            <h3>Note</h3>
+            <p className="prewrap">{lead.note}</p>
           </>
         ) : null}
       </section>

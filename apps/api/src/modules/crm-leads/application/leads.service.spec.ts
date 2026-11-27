@@ -1,8 +1,17 @@
 import { ErrorCodes } from '../../../common/exceptions/error-codes';
+import { PERMISSION } from '../../identity/domain/system-roles';
 import { actor, MEMBERSHIP_A, TENANT_A, TENANT_B } from '../../../testing/fixtures';
 import { createPrismaMock } from '../../../testing/prisma-mock';
 import { leadDetailRow, leadListRow, membershipRow } from '../../../testing/rows';
 import { LeadsService } from './leads.service';
+
+/** A Sales Executive: can create/update leads but cannot decide who owns them. */
+function executiveActor(overrides: Parameters<typeof actor>[0] = {}) {
+  return actor({
+    permissions: Object.values(PERMISSION).filter((code) => code !== PERMISSION.leadAssign),
+    ...overrides,
+  });
+}
 
 describe('LeadsService', () => {
   const prisma = createPrismaMock();
@@ -79,6 +88,47 @@ describe('LeadsService', () => {
     await expect(
       service.create({ userId: actor().userId, sessionId: actor().sessionId, tenantId: TENANT_A }, { title: 'Need a door' }),
     ).rejects.toMatchObject({ code: ErrorCodes.VALIDATION_ERROR });
+  });
+
+  it('blocks an executive (no lead:assign) from handing a new lead to someone else', async () => {
+    await expect(
+      service.create(executiveActor(), {
+        title: 'Need a door',
+        primaryPhone: '9999999999',
+        ownerMembershipId: 'other-staff',
+      }),
+    ).rejects.toMatchObject({ code: ErrorCodes.FORBIDDEN });
+  });
+
+  it('lets an executive (no lead:assign) create a lead owned by themselves', async () => {
+    (prisma.membership.findFirst as jest.Mock).mockResolvedValue(membershipRow());
+    (prisma.lead.create as jest.Mock).mockResolvedValue({ id: 'lead-self' });
+    (prisma.lead.findFirst as jest.Mock).mockResolvedValue(leadDetailRow({ id: 'lead-self' }));
+    (prisma.leadActivity.create as jest.Mock).mockResolvedValue({
+      id: 'act-self',
+      type: 'system',
+      subject: 'Lead Created',
+      body: 'Lead LD-0001 created.',
+      occurredAt: new Date(),
+    });
+    await expect(
+      service.create(executiveActor(), { title: 'Need a door', primaryPhone: '9999999999' }),
+    ).resolves.toMatchObject({ id: 'lead-self' });
+  });
+
+  it('blocks an executive (no lead:assign) from reassigning an existing lead via update', async () => {
+    (prisma.lead.findFirst as jest.Mock).mockResolvedValue(leadDetailRow());
+    await expect(
+      service.update(executiveActor(), 'lead-1', { ownerMembershipId: 'other-staff' }),
+    ).rejects.toMatchObject({ code: ErrorCodes.FORBIDDEN });
+  });
+
+  it('lets a manager (lead:assign) reassign an existing lead via update', async () => {
+    (prisma.lead.findFirst as jest.Mock).mockResolvedValue(leadDetailRow());
+    (prisma.membership.findFirst as jest.Mock).mockResolvedValue(membershipRow({ id: 'other-staff', userId: 'other' }));
+    await expect(
+      service.update(actor(), 'lead-1', { ownerMembershipId: 'other-staff' }),
+    ).resolves.toMatchObject({ id: 'lead-1' });
   });
 
   it('creates, reads, updates, assigns, reports, and archives a lead', async () => {

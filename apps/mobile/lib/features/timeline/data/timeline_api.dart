@@ -12,6 +12,9 @@ class TimelineApi {
     String? cursor,
     String? leadId,
     String? eventCode,
+    String? membershipId,
+    DateTime? from,
+    DateTime? to,
   }) {
     return _client.get(
       leadId == null ? '/timeline' : '/leads/$leadId/timeline',
@@ -19,12 +22,39 @@ class TimelineApi {
         'limit': 20,
         'cursor': ?cursor,
         'eventCode': ?eventCode,
+        'membershipId': ?membershipId,
+        'from': ?from?.toUtc().toIso8601String(),
+        'to': ?to?.toUtc().toIso8601String(),
       },
       parse: (json) {
         final items = json as List<dynamic>? ?? const [];
         return [
           for (final item in items)
             if (item is Map<String, dynamic>) TimelineEvent.fromJson(item),
+        ];
+      },
+    );
+  }
+
+  /// `GET /timeline/summary` — activity counts grouped by event code, for a
+  /// daily activity review (mirrors apps/web TimelinePage's employee+day filters).
+  Future<Result<ApiSuccess<List<TimelineSummaryItem>>>> summary({
+    String? membershipId,
+    DateTime? from,
+    DateTime? to,
+  }) {
+    return _client.get(
+      '/timeline/summary',
+      query: {
+        'membershipId': ?membershipId,
+        'from': ?from?.toUtc().toIso8601String(),
+        'to': ?to?.toUtc().toIso8601String(),
+      },
+      parse: (json) {
+        final items = json as List<dynamic>? ?? const [];
+        return [
+          for (final item in items)
+            if (item is Map<String, dynamic>) TimelineSummaryItem.fromJson(item),
         ];
       },
     );

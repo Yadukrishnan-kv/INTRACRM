@@ -9,6 +9,7 @@ export type PreviewLine = {
   description: string;
   width: string;
   height: string;
+  opening: string;
   quantity: number;
   unitPriceMinor: number;
 };
@@ -80,7 +81,7 @@ export function QuotationPreview(p: QuotationPreviewProps) {
                 <td>{i + 1}</td>
                 <td>{l.itemCode}</td>
                 <td className="qp-desc">{l.description.split('\n').filter((x) => x.trim()).map((x, k) => <div key={k}>• {x.trim()}</div>)}</td>
-                <td>{l.width || l.height ? `${l.width || '—'}×${l.height || '—'}` : ''}</td>
+                <td>{l.opening || (l.width || l.height ? `${l.width || '—'}×${l.height || '—'}` : '')}</td>
                 <td>{money(l.unitPriceMinor)}</td>
                 <td>{l.quantity}</td>
                 <td>{money(l.unitPriceMinor * l.quantity)}</td>

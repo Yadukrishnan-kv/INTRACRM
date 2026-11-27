@@ -53,6 +53,20 @@ class CatalogKindInfo {
   }
 }
 
+class CatalogSpecRow {
+  const CatalogSpecRow({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  factory CatalogSpecRow.fromJson(Map<String, dynamic> json) => CatalogSpecRow(
+        label: json['label'] as String? ?? '',
+        value: json['value'] as String? ?? '',
+      );
+
+  Map<String, dynamic> toJson() => {'label': label, 'value': value};
+}
+
 class CatalogItem {
   const CatalogItem({
     required this.id,
@@ -65,6 +79,8 @@ class CatalogItem {
     this.version = 1,
     this.parentId,
     this.parentName,
+    this.termsText,
+    this.specTemplate = const [],
     this.categoryId,
     this.categoryName,
     this.warrantyPeriodId,
@@ -92,6 +108,8 @@ class CatalogItem {
   final int version;
   final String? parentId;
   final String? parentName;
+  final String? termsText;
+  final List<CatalogSpecRow> specTemplate;
   final String? categoryId;
   final String? categoryName;
   final String? warrantyPeriodId;
@@ -120,6 +138,11 @@ class CatalogItem {
       version: json['version'] as int? ?? 1,
       parentId: json['parentId'] as String?,
       parentName: json['parentName'] as String?,
+      termsText: json['termsText'] as String?,
+      specTemplate: [
+        for (final item in json['specTemplate'] as List? ?? const [])
+          if (item is Map<String, dynamic>) CatalogSpecRow.fromJson(item),
+      ],
       categoryId: json['categoryId'] as String?,
       categoryName: json['categoryName'] as String?,
       warrantyPeriodId: json['warrantyPeriodId'] as String?,
