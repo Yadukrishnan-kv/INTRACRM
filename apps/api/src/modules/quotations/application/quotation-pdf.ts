@@ -137,12 +137,13 @@ export async function buildQuotationPdf(input: QuotationPdfInput): Promise<Buffe
     const TOTAL = 11;
     const colX: number[] = [];
     cols.reduce((acc, col, i) => ((colX[i] = acc), acc + col.w), X);
+    const HEADER_H = 18;
     const tableHeader = () => {
-      cell(X, y, W, 16, TEAL);
+      cell(X, y, W, HEADER_H, TEAL);
       cols.forEach((col, i) =>
-        text(col.label, colX[i]!, y + 4.5, col.w, { size: 6.5, bold: true, color: '#ffffff', align: 'center' }),
+        text(col.label, colX[i]!, y + 5, col.w, { size: 6, bold: true, color: '#ffffff', align: 'center' }),
       );
-      y += 16;
+      y += HEADER_H;
     };
     tableHeader();
 
@@ -152,7 +153,12 @@ export async function buildQuotationPdf(input: QuotationPdfInput): Promise<Buffe
       const lines = item.description.split('\n').map((l) => l.trim()).filter(Boolean);
       const body = lines.map((l) => `• ${l}`).join('\n');
       doc.font('Helvetica').fontSize(7.5);
-      const h = Math.max(30, doc.heightOfString(body, { width: cols[2]!.w - 6 }) + 10);
+      const descH = doc.heightOfString(body, { width: cols[2]!.w - 6 });
+      // The item-code column wraps too (long codes span multiple lines), so the row
+      // must be tall enough for whichever of the two columns needs more space —
+      // otherwise a long code overflows past the row border into the next row.
+      const itemCodeH = item.itemCode ? doc.heightOfString(item.itemCode, { width: cols[1]!.w - 6 }) : 0;
+      const h = Math.max(30, descH + 10, itemCodeH + 10);
       if (y + h > bottom) {
         doc.addPage();
         y = 28;
