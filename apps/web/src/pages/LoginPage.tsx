@@ -22,7 +22,7 @@ export function LoginPage() {
     setBusy(true);
     setError(null);
     try {
-      await login(email.trim(), password);
+      await login(email.trim(), password.trim());
       navigate(from, { replace: true });
     } catch (err) {
       setError(
