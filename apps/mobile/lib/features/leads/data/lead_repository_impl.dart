@@ -66,7 +66,10 @@ class LeadRepositoryImpl implements LeadRepository {
     if (rows.isNotEmpty) {
       return Success(
         PagedData(
-          items: [for (final row in rows) _leadFromRecord(row)],
+          items: [
+            for (final row in rows)
+              if (row.payload['id'] is String) _leadFromRecord(row),
+          ],
           page: const PageMeta(limit: 20, hasMore: false),
         ),
       );

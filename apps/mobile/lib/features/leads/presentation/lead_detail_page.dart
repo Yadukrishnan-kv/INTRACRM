@@ -91,7 +91,7 @@ class _LeadDetailPageState extends ConsumerState<LeadDetailPage> {
                     occurredAt: item.occurredAt,
                     leadId: lead.id,
                     leadNumber: lead.leadNumber,
-                    leadTitle: lead.title,
+                    leadTitle: lead.title ?? lead.leadNumber,
                     body: item.body,
                     actorName: item.actorName,
                     customerName: lead.customerName,
@@ -343,7 +343,7 @@ class _LeadDetailPageState extends ConsumerState<LeadDetailPage> {
     final confirmed = await showConfirmDialog(
       context,
       title: AppStrings.deleteLead,
-      message: AppStrings.deleteLeadMessage(lead.title),
+      message: AppStrings.deleteLeadMessage(lead.title ?? lead.leadNumber),
       confirmLabel: AppStrings.deleteLead,
     );
     if (!confirmed || !mounted) {
