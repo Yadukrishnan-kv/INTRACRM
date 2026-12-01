@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1036332102272",
+    "project_id": "intracrm-f6d51",
+    "storage_bucket": "intracrm-f6d51.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1036332102272:android:ce4b06b41ff3c2c86a6c65",
+        "android_client_info": {
+          "package_name": "com.codecarrots.intracrm"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBXj0IcpONvZ4hIh5csYPFcNDqKPr6DUyo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
