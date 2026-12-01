@@ -67,7 +67,7 @@ class DefaultFirebaseOptions {
     messagingSenderId: '1036332102272',
     projectId: 'intracrm-f6d51',
     storageBucket: 'intracrm-f6d51.firebasestorage.app',
-    iosBundleId: 'com.example.intraLeads',
+    iosBundleId: 'com.codecarrots.intraLeads',
   );
 
   static const FirebaseOptions macos = FirebaseOptions(
@@ -76,6 +76,6 @@ class DefaultFirebaseOptions {
     messagingSenderId: '1036332102272',
     projectId: 'intracrm-f6d51',
     storageBucket: 'intracrm-f6d51.firebasestorage.app',
-    iosBundleId: 'com.example.intraLeads',
+    iosBundleId: 'com.codecarrots.intraLeads',
   );
 }

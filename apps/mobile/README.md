@@ -338,7 +338,7 @@ and logs `FCM skipped` — the app runs normally, just without push.
 > `android/app/build.gradle.kts` *and* the `namespace` + the
 > `android/app/src/main/kotlin/...` package path. iOS:
 > `PRODUCT_BUNDLE_IDENTIFIER` in `ios/Runner.xcodeproj/project.pbxproj`
-> (currently `com.example.intraLeads`). Both must match what is registered in
+> (currently `com.codecarrots.intraLeads`). Both must match what is registered in
 > Firebase, or push tokens will not resolve.
 
 ---
