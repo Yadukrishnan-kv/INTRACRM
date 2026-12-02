@@ -189,6 +189,11 @@ export class CreateTeamRequest {
   @MinLength(2)
   @MaxLength(80)
   name!: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  isSalesTeam?: boolean;
 }
 
 export class UpdateTeamRequest {
@@ -203,6 +208,11 @@ export class UpdateTeamRequest {
   @IsOptional()
   @IsBoolean()
   isActive?: boolean;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  isSalesTeam?: boolean;
 }
 
 export class ReplaceTeamMembersRequest {

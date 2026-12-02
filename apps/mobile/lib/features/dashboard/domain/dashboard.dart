@@ -179,7 +179,7 @@ class DashboardWidgets {
       quotations => 'Quotations',
       orders => 'Orders',
       sales => 'Sales',
-      staffPerformance => 'Staff performance',
+      staffPerformance => 'Sales performance',
       _ => code,
     };
   }

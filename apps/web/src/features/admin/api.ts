@@ -37,6 +37,7 @@ export type Team = {
   code: string;
   name: string;
   isActive: boolean;
+  isSalesTeam: boolean;
   memberCount: number;
   members: Array<{ id: string; fullName: string; email: string | null; status: string }>;
 };
@@ -188,9 +189,9 @@ export const adminApi = {
 
   // Teams
   teams: () => request<Team[]>('/teams').then((r) => r.data),
-  createTeam: (body: { code: string; name: string }) =>
+  createTeam: (body: { code: string; name: string; isSalesTeam?: boolean }) =>
     request<Team>('/teams', { method: 'POST', body }).then((r) => r.data),
-  updateTeam: (id: string, body: { name?: string; isActive?: boolean }) =>
+  updateTeam: (id: string, body: { name?: string; isActive?: boolean; isSalesTeam?: boolean }) =>
     request<Team>(`/teams/${enc(id)}`, { method: 'PATCH', body }).then((r) => r.data),
   deleteTeam: (id: string) => request<{ deleted: true }>(`/teams/${enc(id)}`, { method: 'DELETE' }).then((r) => r.data),
   setTeamMembers: (id: string, membershipIds: string[]) =>

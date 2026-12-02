@@ -162,7 +162,7 @@ export function PerformancePage() {
                     <td className="num">{r.salesTargetMinor === null ? '—' : formatMoney(r.salesTargetMinor)}</td>
                     <td className="num">{formatMoney(r.revenueMinor)}</td>
                     <td className="num">
-                      <strong className="perf-text-info">{pct(r.salesAchievementBps ?? r.scoreBps)}</strong>
+                      <strong className="perf-text-info">{pct(r.salesAchievementBps)}</strong>
                     </td>
                     <td className="num">{pct(r.leadConversionBps)}</td>
                     <td className="num">{pct(r.followUpCompletionBps)}</td>

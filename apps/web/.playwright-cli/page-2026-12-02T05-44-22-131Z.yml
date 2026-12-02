@@ -1,0 +1,15 @@
+- generic [ref=e2]:
+  - generic [ref=e4]:
+    - generic [ref=e5]:
+      - img "INTRA Living Solutions" [ref=e6]
+      - generic [ref=e7]: Web console
+    - generic [ref=e8]:
+      - generic [ref=e9]: Email
+      - textbox "Email" [active] [ref=e10]
+    - generic [ref=e11]:
+      - generic [ref=e12]: Password
+      - textbox "Password" [ref=e13]
+    - button "Sign in" [disabled] [ref=e14]
+    - link "Forgot password?" [ref=e15] [cursor=pointer]:
+      - /url: /forgot-password
+  - status

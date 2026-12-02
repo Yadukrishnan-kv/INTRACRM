@@ -40,6 +40,7 @@ export type StaffPerformanceView = {
   designation: string | null;
   teamId: string | null;
   teamName: string | null;
+  isSalesTeam: boolean;
   leadsCreated: number;
   leadsWon: number;
   leadsLost: number;
@@ -220,7 +221,7 @@ export class PerformanceService {
       },
       include: {
         user: { select: { fullName: true } },
-        team: { select: { id: true, name: true } },
+        team: { select: { id: true, name: true, isSalesTeam: true } },
       },
       orderBy: { createdAt: 'asc' },
       take: 200,
@@ -252,6 +253,7 @@ export class PerformanceService {
         designation: member.designation,
         teamId: member.team?.id ?? member.teamId,
         teamName: member.team?.name ?? null,
+        isSalesTeam: member.team?.isSalesTeam ?? false,
         leadsCreated: created,
         leadsWon: won,
         leadsLost: lost,
@@ -275,6 +277,7 @@ export class PerformanceService {
       designation: row.designation,
       teamId: row.teamId,
       teamName: row.teamName,
+      isSalesTeam: row.isSalesTeam,
       leadsCreated: row.leadsCreated,
       leadsWon: row.leadsWon,
       leadsLost: row.leadsLost,
@@ -462,7 +465,11 @@ export class PerformanceService {
       overall: standings.slice(0, LEADERBOARD_SIZE),
       leadConversion: topByKpi(standings, (row) => row.leadConversionBps, LEADERBOARD_SIZE),
       followUpCompletion: topByKpi(standings, (row) => row.followUpCompletionBps, LEADERBOARD_SIZE),
-      salesAchievement: topByKpi(standings, (row) => row.salesAchievementBps, LEADERBOARD_SIZE),
+      salesAchievement: topByKpi(
+        standings.filter((row) => row.isSalesTeam),
+        (row) => row.salesAchievementBps,
+        LEADERBOARD_SIZE,
+      ),
       quotationConversion: topByKpi(standings, (row) => row.quotationConversionBps, LEADERBOARD_SIZE),
     };
   }

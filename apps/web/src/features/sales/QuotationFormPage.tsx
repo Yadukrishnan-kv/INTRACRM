@@ -451,6 +451,18 @@ function QuotationForm({
             {catalogError ? <p className="muted small">Product catalog unavailable; enter lines manually.</p> : null}
             <div className="table-wrap">
               <table className="table quote-items">
+                <colgroup>
+                  <col style={{ width: 32 }} />
+                  <col style={{ width: 200 }} />
+                  <col style={{ width: 230 }} />
+                  <col style={{ width: 70 }} />
+                  <col style={{ width: 100 }} />
+                  <col style={{ width: 80 }} />
+                  <col style={{ width: 100 }} />
+                  <col style={{ width: 80 }} />
+                  <col style={{ width: 85 }} />
+                  <col style={{ width: 40 }} />
+                </colgroup>
                 <thead>
                   <tr>
                     <th>#</th>
@@ -499,11 +511,11 @@ function QuotationForm({
                             <option value="RH">RH</option>
                           </select>
                           {line.opening ? null : (
-                            <>
-                              <input aria-label="Width" inputMode="decimal" placeholder="W" value={line.width} onChange={(e) => setLine(line.key, { width: e.target.value })} />
+                            <div className="quote-size-dims">
+                              <input aria-label="Width" inputMode="decimal" placeholder="Width" value={line.width} onChange={(e) => setLine(line.key, { width: e.target.value })} />
                               <span>×</span>
-                              <input aria-label="Height" inputMode="decimal" placeholder="H" value={line.height} onChange={(e) => setLine(line.key, { height: e.target.value })} />
-                            </>
+                              <input aria-label="Height" inputMode="decimal" placeholder="Height" value={line.height} onChange={(e) => setLine(line.key, { height: e.target.value })} />
+                            </div>
                           )}
                           {err.width || err.height ? <small className="field-error">{err.width ?? err.height}</small> : null}
                         </td>
@@ -520,7 +532,7 @@ function QuotationForm({
                         </td>
                         <td className="num">
                           {computed ? (
-                            <strong>{formatMoney(unit).replace('₹', '')}</strong>
+                            <input aria-label="Unit price" readOnly value={formatMoney(unit).replace('₹', '')} />
                           ) : (
                             <>
                               <input aria-label="Unit price" inputMode="decimal" aria-invalid={!!err.unitPrice} value={line.unitPrice} onChange={(e) => setLine(line.key, { unitPrice: e.target.value })} />
@@ -533,7 +545,7 @@ function QuotationForm({
                           {err.quantity ? <small className="field-error">{err.quantity}</small> : null}
                         </td>
                         <td className="num">
-                          <strong>{formatMoney(unit * (Number(line.quantity) || 1)).replace('₹', '')}</strong>
+                          <input aria-label="Total" readOnly value={formatMoney(unit * (Number(line.quantity) || 1)).replace('₹', '')} />
                         </td>
                         <td>
                           <button

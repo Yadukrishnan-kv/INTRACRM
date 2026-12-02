@@ -78,7 +78,14 @@ export type AttendanceSession = {
   minutesWorked: number;
   status: 'open' | 'closed';
   notes: string | null;
+  autoPunchedOut: boolean;
   version: number;
+};
+
+export type AttendanceSettings = {
+  autoPunchOutEnabled: boolean;
+  autoPunchOutHour: number;
+  autoPunchOutMinute: number;
 };
 
 export type AttendanceDay = {

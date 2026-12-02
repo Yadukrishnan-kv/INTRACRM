@@ -177,7 +177,9 @@
 
 /* Item Details table. */
 .quote-items { border-collapse: separate; border-spacing: 0; }
-.quote-items thead th { background: var(--canvas); font-size: 0.76rem; font-weight: 700; white-space: nowrap; padding: 10px 10px; }
+table.quote-items { table-layout: fixed; width: 1017px; }
+.quote-items thead th { background: var(--canvas); font-size: 0.76rem; font-weight: 700; white-space: normal; line-height: 1.3; padding: 10px 10px; vertical-align: middle; }
+.quote-items thead th.num { white-space: normal; }
 .quote-items tbody td { vertical-align: top; padding: 10px; border-bottom: 1px solid var(--border); }
 .quote-items tbody tr:hover td { background: var(--canvas); }
 .quote-items tbody tr:last-child td { border-bottom: 0; }
@@ -187,12 +189,15 @@
 }
 .quote-items input:hover, .quote-items select:hover, .quote-items textarea:hover { border-color: #b9c7c2; }
 .quote-items input:focus, .quote-items select:focus, .quote-items textarea:focus { outline: none; border-color: var(--teal); box-shadow: var(--focus); }
-.quote-items td.num input { text-align: right; max-width: 130px; margin-left: auto; display: block; }
-.quote-items td.num strong { font-variant-numeric: tabular-nums; }
-.quote-desc { min-width: 240px; display: flex; flex-direction: column; gap: 6px; }
-.quote-size { min-width: 140px; white-space: nowrap; }
-.quote-size input { width: 60px; display: inline-block; }
-.quote-size span { margin: 0 4px; color: var(--muted); }
+.quote-items input:read-only { background: var(--canvas); font-weight: 700; cursor: default; }
+.quote-items input:read-only:focus { box-shadow: none; border-color: var(--border); }
+.quote-items td.num input { text-align: right; font-variant-numeric: tabular-nums; max-width: 130px; margin-left: auto; display: block; }
+.quote-desc { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.quote-size select { margin-bottom: 8px; }
+.quote-size-dims { display: flex; align-items: center; gap: 8px; }
+.quote-size-dims input { width: 85px; flex: 0 0 auto; }
+.quote-size-dims span { color: var(--muted); font-weight: 600; }
+.quote-size small.field-error { display: block; margin-top: 6px; }
 .quote-formula { margin: 0; padding: 10px 14px; border-radius: var(--radius-sm); background: var(--teal-soft); color: var(--teal-dark); font-size: 0.82rem; line-height: 1.6; }
 .quote-formula br + * { font-size: 0.78rem; opacity: 0.9; }
 

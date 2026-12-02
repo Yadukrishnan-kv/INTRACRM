@@ -39,6 +39,8 @@ class DashboardDetailPage extends ConsumerWidget {
             final target = _metric(data, 'target');
             final achieved = data.month;
             final progress = target <= 0 ? 0.0 : (achieved / target).clamp(0.0, 1.0);
+            final achievedPct = target <= 0 ? null : (achieved / target * 100).round();
+            final remainingToTarget = target > achieved ? target - achieved : 0;
             final workingDays = _metric(data, 'working_days', fallback: _workingDays(board.month));
             final remaining = _metric(data, 'days_remaining', fallback: _daysRemaining(board.month, board.today));
             final requiredDaily = remaining <= 0
@@ -54,27 +56,52 @@ class DashboardDetailPage extends ConsumerWidget {
                 ),
                 SizedBox(height: AppSpacing.md),
                 SectionCard(
-                  child: Row(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text('Target', style: TextStyle(color: context.palette.muted)),
-                            Text(
-                              formatDashboardValue(target, money: data.isMoney, score: data.isScore),
-                              style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
-                            ),
-                            SizedBox(height: 10),
-                            Text('Achievement', style: TextStyle(color: context.palette.muted)),
-                            Text(
-                              formatDashboardValue(achieved, money: data.isMoney, score: data.isScore),
-                              style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
-                            ),
-                          ],
+                      if (isSales && target <= 0)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: Text(
+                            'No monthly target set for ${board.month.label}.',
+                            style: TextStyle(color: context.palette.muted),
+                          ),
                         ),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('Target', style: TextStyle(color: context.palette.muted)),
+                                Text(
+                                  formatDashboardValue(target, money: data.isMoney, score: data.isScore),
+                                  style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+                                ),
+                                SizedBox(height: 10),
+                                Text(isSales ? 'Achieved so far' : 'Achievement', style: TextStyle(color: context.palette.muted)),
+                                Text(
+                                  formatDashboardValue(achieved, money: data.isMoney, score: data.isScore),
+                                  style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+                                ),
+                                if (isSales) ...[
+                                  SizedBox(height: 10),
+                                  Text('Remaining', style: TextStyle(color: context.palette.muted)),
+                                  Text(
+                                    formatDashboardValue(remainingToTarget, money: data.isMoney, score: data.isScore),
+                                    style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                          AppDonut(
+                            progress: progress,
+                            label: isSales ? (achievedPct == null ? '—' : '$achievedPct%') : null,
+                            caption: isSales ? 'Achieved' : 'Achievement',
+                          ),
+                        ],
                       ),
-                      AppDonut(progress: progress, caption: 'Achievement'),
                     ],
                   ),
                 ),
@@ -235,7 +262,7 @@ class DashboardDetailPage extends ConsumerWidget {
       DashboardWidgets.quotations => AppStrings.quotations,
       DashboardWidgets.orders => AppStrings.quotationReport,
       DashboardWidgets.sales => 'Target & Achievement',
-      DashboardWidgets.staffPerformance => AppStrings.staffPerformance,
+      DashboardWidgets.staffPerformance => 'Sales performance',
       _ => AppStrings.founderDashboard,
     };
   }

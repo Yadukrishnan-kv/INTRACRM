@@ -254,6 +254,7 @@ model Team {
   code      String
   name      String
   isActive  Boolean   @default(true) @map("is_active")
+  isSalesTeam Boolean @default(false) @map("is_sales_team")
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
   createdBy String?   @map("created_by") @db.Uuid
@@ -1008,6 +1009,7 @@ model AttendanceSession {
   outLng       Decimal?  @map("out_lng") @db.Decimal(9, 6)
   outAccuracyM Decimal?  @map("out_accuracy_m") @db.Decimal(8, 2)
   notes        String?
+  autoPunchedOut Boolean @default(false) @map("auto_punched_out")
   createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
   createdBy    String?   @map("created_by") @db.Uuid

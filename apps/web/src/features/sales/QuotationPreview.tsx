@@ -70,7 +70,7 @@ export function QuotationPreview(p: QuotationPreviewProps) {
               <th>Item</th>
               <th>Description</th>
               <th>W×H</th>
-              <th>Unit</th>
+              <th>Unit Price</th>
               <th>Qty</th>
               <th>Total</th>
             </tr>

@@ -1,0 +1,113 @@
+- generic [ref=e2]:
+  - generic [ref=e16]:
+    - complementary [ref=e17]:
+      - generic [ref=e19]:
+        - img "INTRA Living Solutions" [ref=e20]
+        - generic [ref=e21]: INTRA Steel Doors & Windows
+      - navigation "Main" [ref=e365]:
+        - generic [ref=e366]:
+          - link "Dashboard" [ref=e367] [cursor=pointer]:
+            - /url: /dashboard
+          - link "Leads" [ref=e368] [cursor=pointer]:
+            - /url: /leads
+          - link "Pipeline" [ref=e369] [cursor=pointer]:
+            - /url: /pipeline
+          - link "Search" [ref=e370] [cursor=pointer]:
+            - /url: /search
+          - link "Follow-ups" [ref=e371] [cursor=pointer]:
+            - /url: /tasks
+          - link "Calendar" [ref=e372] [cursor=pointer]:
+            - /url: /tasks/calendar
+          - link "Notifications 30" [ref=e373] [cursor=pointer]:
+            - /url: /notifications
+            - text: Notifications
+            - generic [ref=e374]: "30"
+        - generic [ref=e375]:
+          - generic [ref=e376]: Sales
+          - link "Quotations" [ref=e377] [cursor=pointer]:
+            - /url: /quotations
+          - link "Warranties" [ref=e378] [cursor=pointer]:
+            - /url: /warranties
+        - generic [ref=e379]:
+          - generic [ref=e380]: Field
+          - link "Site visits" [ref=e381] [cursor=pointer]:
+            - /url: /visits
+          - link "Attendance" [ref=e382] [cursor=pointer]:
+            - /url: /attendance
+        - generic [ref=e383]:
+          - generic [ref=e384]: Insights
+          - link "Timeline" [ref=e385] [cursor=pointer]:
+            - /url: /timeline
+          - link "Analytics" [ref=e386] [cursor=pointer]:
+            - /url: /analytics
+          - link "Targets" [ref=e387] [cursor=pointer]:
+            - /url: /targets
+          - link "Sales board" [ref=e388] [cursor=pointer]:
+            - /url: /targets/sales-board
+          - link "Performance" [ref=e389] [cursor=pointer]:
+            - /url: /performance
+          - link "Reports" [ref=e390] [cursor=pointer]:
+            - /url: /reports
+        - generic [ref=e391]:
+          - generic [ref=e392]: Admin
+          - link "Settings" [ref=e393] [cursor=pointer]:
+            - /url: /settings
+          - link "Catalog" [ref=e394] [cursor=pointer]:
+            - /url: /catalog
+          - link "Staff" [ref=e395] [cursor=pointer]:
+            - /url: /staff
+          - link "Teams" [ref=e396] [cursor=pointer]:
+            - /url: /teams
+          - link "Roles" [ref=e397] [cursor=pointer]:
+            - /url: /roles
+        - generic [ref=e398]:
+          - generic [ref=e399]: Account
+          - link "Change password" [ref=e400] [cursor=pointer]:
+            - /url: /change-password
+          - link "Notification preferences" [ref=e401] [cursor=pointer]:
+            - /url: /settings/notifications
+          - link "Sessions" [ref=e402] [cursor=pointer]:
+            - /url: /sessions
+      - generic [ref=e60]:
+        - generic [ref=e61]:
+          - generic [aria-hidden] [ref=e62]: PA
+          - generic [ref=e63]:
+            - strong [ref=e64]: Platform Admin
+            - generic [ref=e65]: admin@intraleads.local
+        - button "Sign out" [ref=e66] [cursor=pointer]
+    - main [ref=e67]:
+      - link "← Settings" [ref=e403] [cursor=pointer]:
+        - /url: /settings
+      - heading "General settings" [level=1] [ref=e406]
+      - generic [ref=e408]:
+        - paragraph [ref=e409]: Setup
+        - list [ref=e410]:
+          - listitem [ref=e411]:
+            - link "Taxes Manage GST, CGST, SGST and other rates" [ref=e412] [cursor=pointer]:
+              - /url: /settings/general/taxes
+              - generic [ref=e413]:
+                - text: Taxes
+                - generic [ref=e414]: Manage GST, CGST, SGST and other rates
+              - generic [aria-hidden] [ref=e415]: ›
+          - listitem [ref=e416]:
+            - link "Quotations Default GST, rounding, logo, bank details, terms and specs" [ref=e417] [cursor=pointer]:
+              - /url: /settings/general/quotations
+              - generic [ref=e418]:
+                - text: Quotations
+                - generic [ref=e419]: Default GST, rounding, logo, bank details, terms and specs
+              - generic [aria-hidden] [ref=e420]: ›
+          - listitem [ref=e421]:
+            - link "Attendance Automatic punch-out time for forgotten clock-outs" [ref=e422] [cursor=pointer]:
+              - /url: /settings/general/attendance
+              - generic [ref=e423]:
+                - text: Attendance
+                - generic [ref=e424]: Automatic punch-out time for forgotten clock-outs
+              - generic [aria-hidden] [ref=e425]: ›
+          - listitem [ref=e426]:
+            - link "Catalog Products, statuses, and warranty periods" [ref=e427] [cursor=pointer]:
+              - /url: /catalog
+              - generic [ref=e428]:
+                - text: Catalog
+                - generic [ref=e429]: Products, statuses, and warranty periods
+              - generic [aria-hidden] [ref=e430]: ›
+  - status

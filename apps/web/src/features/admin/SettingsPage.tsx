@@ -68,7 +68,7 @@ export function SettingsPage() {
               {
                 to: '/settings/general',
                 title: 'General settings',
-                subtitle: 'Taxes and catalog',
+                subtitle: 'Taxes, quotations, attendance and catalog',
                 show: can(P.tenantManageSettings),
               },
               { to: '/catalog', title: 'Catalog', show: can(P.tenantManageSettings) },

@@ -1,0 +1,443 @@
+- generic [ref=e2]:
+  - generic [ref=e16]:
+    - complementary [ref=e17]:
+      - generic [ref=e19]:
+        - img "INTRA Living Solutions" [ref=e20]
+        - generic [ref=e21]: INTRA Steel Doors & Windows
+      - navigation "Main" [ref=e22]:
+        - generic [ref=e23]:
+          - link "Dashboard" [ref=e24] [cursor=pointer]:
+            - /url: /dashboard
+          - link "Leads" [ref=e25] [cursor=pointer]:
+            - /url: /leads
+          - link "Pipeline" [ref=e26] [cursor=pointer]:
+            - /url: /pipeline
+          - link "Search" [ref=e27] [cursor=pointer]:
+            - /url: /search
+          - link "Follow-ups" [ref=e28] [cursor=pointer]:
+            - /url: /tasks
+          - link "Calendar" [ref=e29] [cursor=pointer]:
+            - /url: /tasks/calendar
+          - link "Notifications 30" [ref=e30] [cursor=pointer]:
+            - /url: /notifications
+            - text: Notifications
+            - generic [ref=e31]: "30"
+        - generic [ref=e32]:
+          - generic [ref=e33]: Sales
+          - link "Quotations" [ref=e34] [cursor=pointer]:
+            - /url: /quotations
+          - link "Warranties" [ref=e35] [cursor=pointer]:
+            - /url: /warranties
+        - generic [ref=e36]:
+          - generic [ref=e37]: Field
+          - link "Site visits" [ref=e38] [cursor=pointer]:
+            - /url: /visits
+          - link "Attendance" [ref=e39] [cursor=pointer]:
+            - /url: /attendance
+        - generic [ref=e40]:
+          - generic [ref=e41]: Insights
+          - link "Timeline" [ref=e42] [cursor=pointer]:
+            - /url: /timeline
+          - link "Analytics" [ref=e43] [cursor=pointer]:
+            - /url: /analytics
+          - link "Targets" [ref=e44] [cursor=pointer]:
+            - /url: /targets
+          - link "Sales board" [ref=e45] [cursor=pointer]:
+            - /url: /targets/sales-board
+          - link "Performance" [ref=e46] [cursor=pointer]:
+            - /url: /performance
+          - link "Reports" [ref=e47] [cursor=pointer]:
+            - /url: /reports
+        - generic [ref=e48]:
+          - generic [ref=e49]: Admin
+          - link "Settings" [ref=e50] [cursor=pointer]:
+            - /url: /settings
+          - link "Catalog" [ref=e51] [cursor=pointer]:
+            - /url: /catalog
+          - link "Staff" [ref=e52] [cursor=pointer]:
+            - /url: /staff
+          - link "Teams" [ref=e53] [cursor=pointer]:
+            - /url: /teams
+          - link "Roles" [ref=e54] [cursor=pointer]:
+            - /url: /roles
+        - generic [ref=e55]:
+          - generic [ref=e56]: Account
+          - link "Change password" [ref=e57] [cursor=pointer]:
+            - /url: /change-password
+          - link "Notification preferences" [ref=e58] [cursor=pointer]:
+            - /url: /settings/notifications
+          - link "Sessions" [ref=e59] [cursor=pointer]:
+            - /url: /sessions
+      - generic [ref=e60]:
+        - generic [ref=e61]:
+          - generic [aria-hidden] [ref=e62]: PA
+          - generic [ref=e63]:
+            - strong [ref=e64]: Platform Admin
+            - generic [ref=e65]: admin@intraleads.local
+        - button "Sign out" [ref=e66] [cursor=pointer]
+    - main [ref=e67]:
+      - generic [ref=e68]:
+        - generic [ref=e69]:
+          - generic [aria-hidden] [ref=e70]: 📄
+          - generic [ref=e71]:
+            - heading "Quotations" [level=1] [ref=e72]
+            - paragraph [ref=e73]: Create, manage and track customer quotations
+        - generic [ref=e74]:
+          - generic [ref=e75]:
+            - generic [aria-hidden] [ref=e76]: 📄
+            - generic [ref=e77]:
+              - strong [ref=e78]: "4"
+              - text: Total Quotations
+          - generic [ref=e79]:
+            - generic [aria-hidden] [ref=e80]: 🕐
+            - generic [ref=e81]:
+              - strong [ref=e82]: "3"
+              - text: Pending
+          - generic [ref=e83]:
+            - generic [aria-hidden] [ref=e84]: ✅
+            - generic [ref=e85]:
+              - strong [ref=e86]: "1"
+              - text: Approved
+          - generic [ref=e87]:
+            - generic [aria-hidden] [ref=e88]: 📦
+            - generic [ref=e89]:
+              - strong [ref=e90]: "0"
+              - text: Converted
+          - generic [ref=e91]:
+            - generic [aria-hidden] [ref=e92]: ₹
+            - generic [ref=e93]:
+              - strong [ref=e94]: ₹37,200
+              - text: Quotation Value
+      - navigation "Quotation views" [ref=e95]:
+        - link "All Quotations" [ref=e96] [cursor=pointer]:
+          - /url: /quotations
+        - link "+ Create Quotation" [ref=e97] [cursor=pointer]:
+          - /url: /quotations/create
+        - link "Drafts (1)" [ref=e98] [cursor=pointer]:
+          - /url: /quotations?status=draft
+        - link "Pending (3)" [ref=e99] [cursor=pointer]:
+          - /url: /quotations?pending=true
+        - link "Approved (1)" [ref=e100] [cursor=pointer]:
+          - /url: /quotations?status=approved
+        - link "Rejected (0)" [ref=e101] [cursor=pointer]:
+          - /url: /quotations?status=lost
+        - link "Converted (0)" [ref=e102] [cursor=pointer]:
+          - /url: /quotations?status=won
+      - link "← Back" [ref=e103] [cursor=pointer]:
+        - /url: /quotations
+      - generic [ref=e104]:
+        - generic [ref=e105]:
+          - generic [aria-hidden] [ref=e106]: 📄
+          - generic [ref=e107]:
+            - heading "Create Quotation" [level=1] [ref=e108]
+            - paragraph [ref=e109]: Enter the purchase price and margin, or type the selling price directly.
+        - group "View" [ref=e110]:
+          - button "📄 Internal View (Cost & Margin)" [pressed] [ref=e111] [cursor=pointer]
+          - button "👁 Customer View (Final Quote)" [ref=e112] [cursor=pointer]
+      - generic [ref=e113]:
+        - generic [ref=e114]:
+          - generic [ref=e115]:
+            - heading "Quotation Details" [level=2] [ref=e116]:
+              - generic [aria-hidden] [ref=e117]: 📄
+              - text: Quotation Details
+            - generic [ref=e118]:
+              - generic [ref=e119]:
+                - generic [ref=e120]: Quotation No.
+                - generic [ref=e121]:
+                  - generic [aria-hidden] [ref=e122]: 📄
+                  - generic [ref=e123]: Assigned on save
+              - generic [ref=e124]:
+                - generic [ref=e125]: Quotation Date
+                - generic [ref=e126]:
+                  - generic [aria-hidden] [ref=e127]: 📅
+                  - generic [ref=e128]: 2 Dec 2026
+              - generic [ref=e129]:
+                - generic [ref=e130]: Valid Until
+                - generic [ref=e131]:
+                  - generic [aria-hidden] [ref=e132]: 📅
+                  - textbox [ref=e133] [cursor=pointer]
+                - generic [ref=e134]: Optional
+              - generic [ref=e135]:
+                - generic [ref=e136]: Customer Name
+                - generic [ref=e137]:
+                  - generic [aria-hidden] [ref=e138]: 👤
+                  - generic [ref=e139]: Select a lead to view
+              - generic [ref=e140]:
+                - generic [ref=e141]: Mobile Number
+                - generic [ref=e142]:
+                  - generic [aria-hidden] [ref=e143]: 📞
+                  - generic [ref=e144]: Select a lead to view
+              - generic [ref=e145]:
+                - generic [ref=e146]: Location
+                - generic [ref=e147]:
+                  - generic [aria-hidden] [ref=e148]: 📍
+                  - generic [ref=e149]: Select a lead to view
+              - generic [ref=e150]:
+                - generic [ref=e151]: District
+                - generic [ref=e152]:
+                  - generic [aria-hidden] [ref=e153]: 🏙️
+                  - generic [ref=e154]: Select a lead to view
+              - generic [ref=e155]:
+                - generic [ref=e156]: Related Lead *
+                - generic [ref=e157]:
+                  - searchbox "Search leads" [ref=e158]
+                  - combobox "Related Lead" [ref=e159]:
+                    - option "Choose a lead" [selected]
+                    - option "LD-2026-000013 · Won Quotation UI Verify (Won UI Verify Co)"
+                    - option "LD-2026-000012 · Won Quotation Verify (Won Verify Co)"
+                    - option "LD-2026-000011 · Playwright Verify Lead (Playwright Verify Customer)"
+                    - option "LD-2026-000010 · Verify Follow-up Lead"
+                    - option "LD-2026-000009 · Verify Door Lead D"
+                    - option "LD-2026-000008 · Verify Door Lead C"
+                    - option "LD-2026-000007 · Verify Door Lead B"
+                    - option "LD-0012 · Sea View Hotel — guest-room doors (Sea View Hotel)"
+                    - option "LD-0011 · Singh Textiles — factory fire doors (Singh Textiles)"
+                    - option "LD-0010 · Joshi warehouse — compound gate (Joshi Logistics)"
+                    - option "LD-0009 · Nair villa — coastal windows (Anita Nair)"
+                    - option "LD-0008 · Mehta Flats — window grills (Mehta Flats)"
+                    - option "LD-0007 · Banerjee Stores — safety door (Banerjee Stores)"
+                    - option "LD-0006 · Iyer Homes tower — openable windows (Iyer Homes)"
+                    - option "LD-0005 · Vidya Niketan — compound gate (Vidya Niketan School)"
+                    - option "LD-0004 · City Care Hospital — fire doors (City Care Hospital)"
+                    - option "LD-0003 · Kapoor villa — French windows (Kapoor Residence)"
+                    - option "LD-0002 · Greenfield apartments — sliding windows (Greenfield Builders)"
+                    - option "LD-0001 · Sharma bungalow — main door (Rajesh Sharma)"
+              - generic [ref=e160]:
+                - generic [ref=e161]: Prepared By
+                - generic [ref=e162]:
+                  - generic [aria-hidden] [ref=e163]: 🧑
+                  - combobox "Prepared by" [ref=e164] [cursor=pointer]:
+                    - option "Unassigned"
+                    - option "Platform Admin (Founder)" [selected]
+                    - option "Ada Rao (Sales Manager)"
+                    - option "Dev Menon (Sales Executive)"
+                    - option "Priya Shah (Sales Executive)"
+                    - option "Arjun Patel (Sales Staff)"
+                    - option "Meera Iyer (Sales Executive)"
+                    - option "Kabir Khan (Business Manager)"
+                    - option "Sana Qureshi (Sales Staff)"
+                    - option "Rohan Joshi (Sales Executive)"
+                    - option "Leela Nair (Sales Manager)"
+                    - option "Vikram Singh (Sales Staff)"
+                    - option "Ananya Das (Admin)"
+              - generic [ref=e165]:
+                - generic [ref=e166]: Status
+                - generic [ref=e167]:
+                  - generic [aria-hidden] [ref=e168]: 🏷️
+                  - text: Draft
+            - generic [ref=e169]:
+              - generic [ref=e170]:
+                - generic [ref=e171]: Quotation title
+                - textbox "Quotation title" [ref=e172]:
+                  - /placeholder: Optional
+              - generic [ref=e173]:
+                - generic [ref=e174]: Expected close date
+                - textbox "Expected close date Optional" [ref=e175]
+                - generic [ref=e176]: Optional
+          - generic [ref=e177]:
+            - generic [ref=e178]:
+              - heading "Item Details" [level=2] [ref=e179]
+              - generic [ref=e180]:
+                - button "+ Add Item" [ref=e181] [cursor=pointer]
+                - button "⊞ Add from Product" [ref=e182] [cursor=pointer]
+            - table [ref=e184]:
+              - rowgroup [ref=e196]:
+                - row [ref=e197]:
+                  - columnheader "#" [ref=e198]
+                  - columnheader "Item Description" [ref=e199]
+                  - columnheader "Size (W × H)" [ref=e200]
+                  - columnheader "Unit" [ref=e201]
+                  - columnheader "Purchase Price (₹)" [ref=e202]
+                  - columnheader "Margin %" [ref=e203]
+                  - columnheader "Unit Price (MRP) ₹" [ref=e204]
+                  - columnheader "Qty" [ref=e205]
+                  - columnheader "Total (₹)" [ref=e206]
+                  - columnheader "Actions" [ref=e207]
+              - rowgroup [ref=e208]:
+                - row [ref=e209]:
+                  - cell "1" [ref=e210]
+                  - cell "Add from product…" [ref=e211]:
+                    - combobox "Add from product" [ref=e212]:
+                      - option "Add from product…" [selected]
+                      - option "GT-CMP-011 · Compound gate"
+                      - option "DR-DSGN-013 · Designer main door"
+                      - option "FR-SEC-006 · Door / window frame"
+                      - option "HW-HND-018 · Door handle set"
+                      - option "DR-DBL-008 · Double leaf main door"
+                      - option "DR-SAFE-017 · Double safety door"
+                      - option "FR-DR-010 · Fire-rated steel door"
+                      - option "WN-FIX-015 · Fixed window with grill"
+                      - option "WN-FRN-003 · French window"
+                      - option "HW-HNG-012 · Heavy duty hinge set"
+                      - option "HW-LCK-004 · Multipoint door lock"
+                      - option "DR-STL-001 · Plain steel main door"
+                      - option "DR-SAFE-009 · Safety door with mesh"
+                      - option "WN-OPN-014 · Steel openable window"
+                      - option "WN-SLD-002 · Steel sliding window"
+                      - option "WN-VNT-005 · Steel ventilator"
+                      - option "GT-WCK-016 · Wicket gate"
+                      - option "GR-WIN-007 · Window grill"
+                    - textbox "Item code" [ref=e213]
+                    - textbox "Description" [ref=e214]:
+                      - /placeholder: Description (one point per line)
+                  - cell "Size (W × H) ×" [ref=e215]:
+                    - combobox "Opening" [ref=e216]:
+                      - option "Size (W × H)" [selected]
+                      - option "LH"
+                      - option "RH"
+                    - generic [ref=e217]:
+                      - textbox "Width" [ref=e218]
+                      - generic [ref=e219]: ×
+                      - textbox "Height" [ref=e220]
+                  - cell [ref=e221]:
+                    - textbox "Unit" [ref=e222]: Nos
+                  - cell [ref=e223]:
+                    - textbox "Purchase price" [ref=e224]
+                  - cell [ref=e225]:
+                    - textbox "Margin %" [ref=e226]
+                  - cell [ref=e227]:
+                    - textbox "Unit price" [ref=e228]
+                  - cell [ref=e229]:
+                    - textbox "Quantity" [ref=e230]: "1"
+                  - cell [ref=e231]:
+                    - textbox "Total" [ref=e232]: "0"
+                  - cell [ref=e233]:
+                    - button "Delete item 1" [disabled] [ref=e234]: 🗑
+            - paragraph [ref=e235]:
+              - strong [ref=e236]: "Pricing Formula:"
+              - text: "Unit Price = Purchase Price + Margin % | MRP = Round Up to Next ₹100Example: ₹9,153 + 10% = ₹10,068.30 → ₹10,100"
+          - generic [ref=e237]:
+            - generic [ref=e238]:
+              - heading "Additional Charges" [level=2] [ref=e239]
+              - generic [ref=e240]:
+                - generic [aria-hidden] [ref=e241]: 🚚
+                - generic [ref=e242]: Transportation Charge
+                - generic [ref=e243]:
+                  - generic [aria-hidden] [ref=e244]: ₹
+                  - textbox "Transportation Charge" [ref=e245]
+              - generic [ref=e246]:
+                - generic [aria-hidden] [ref=e247]: 🔧
+                - generic [ref=e248]: Installation Charge
+                - generic [ref=e249]:
+                  - generic [aria-hidden] [ref=e250]: ₹
+                  - textbox "Installation Charge" [ref=e251]
+              - generic [ref=e252]:
+                - generic [aria-hidden] [ref=e253]: 📦
+                - generic [ref=e254]: Unloading Charge
+                - generic [ref=e255]:
+                  - generic [aria-hidden] [ref=e256]: ₹
+                  - textbox "Unloading Charge" [ref=e257]
+              - generic [ref=e258]:
+                - generic [aria-hidden] [ref=e259]: 🧾
+                - generic [ref=e260]: Other Charges
+                - generic [ref=e261]:
+                  - generic [aria-hidden] [ref=e262]: ₹
+                  - textbox "Other Charges" [ref=e263]
+              - button "+ Add charge" [ref=e265] [cursor=pointer]
+            - generic [ref=e266]:
+              - heading "Tax & Discount" [level=2] [ref=e267]
+              - generic [ref=e268]:
+                - generic [ref=e269]:
+                  - text: GST Treatment
+                  - generic "Whether the prices you entered already include GST." [ref=e270]: ⓘ
+                - radiogroup "GST treatment" [ref=e271]:
+                  - radio "Inclusive of GST (Recommended)" [checked] [ref=e272] [cursor=pointer]
+                  - radio "Exclusive of GST" [ref=e274] [cursor=pointer]
+              - generic [ref=e276]:
+                - generic [ref=e277]:
+                  - generic [ref=e278]: GST %
+                  - textbox "GST %" [ref=e279]: "18"
+                - generic [ref=e280]:
+                  - generic [ref=e281]: Discount (₹)
+                  - textbox "Discount (₹) Applied to the whole quotation" [ref=e282]
+                  - generic [ref=e283]: Applied to the whole quotation
+              - generic [ref=e284]:
+                - generic [ref=e285]: Notes (Internal)
+                - textbox "Notes (Internal)" [ref=e286]:
+                  - /placeholder: Site at Koyilandy. Installation after 10 days.
+          - generic [ref=e287]:
+            - heading "Product specification" [level=2] [ref=e288]
+            - button "+ Add specification" [ref=e290] [cursor=pointer]
+          - generic [ref=e294]:
+            - generic [ref=e295]: Terms and conditions (one per line)
+            - textbox "Terms and conditions (one per line)" [ref=e296]
+          - generic [ref=e297]:
+            - link "Cancel" [ref=e298] [cursor=pointer]:
+              - /url: /quotations
+            - button "📄 Save as Draft" [ref=e299] [cursor=pointer]
+            - button "👁 Preview" [ref=e300] [cursor=pointer]
+            - button "⬇ Download PDF" [disabled] [ref=e301]
+            - button "💬 Share on WhatsApp" [disabled] [ref=e302]
+            - button "✈ Save & Send" [ref=e303] [cursor=pointer]
+        - generic [ref=e304]:
+          - generic [ref=e305]:
+            - heading "Quotation Summary" [level=2] [ref=e306]
+            - generic [ref=e307]:
+              - term [ref=e308]: Items Total
+              - definition [ref=e309]: ₹0
+              - term [ref=e310]: Transportation Charge
+              - definition [ref=e311]: ₹0
+              - term [ref=e312]: Installation Charge
+              - definition [ref=e313]: ₹0
+              - term [ref=e314]: Unloading Charge
+              - definition [ref=e315]: ₹0
+              - term [ref=e316]: Other Charges
+              - definition [ref=e317]: ₹0
+              - term [ref=e318]: Subtotal
+              - definition [ref=e319]: ₹0
+              - term [ref=e320]: Discount
+              - definition [ref=e321]: −₹0
+              - term [ref=e322]: GST (Inclusive)
+              - definition [ref=e323]: ₹0
+            - generic [ref=e324]:
+              - generic [ref=e325]: Grand Total
+              - strong [ref=e326]: ₹0
+          - complementary "Quotation preview" [ref=e328]:
+            - heading "Quotation Preview" [level=2] [ref=e329]
+            - generic [ref=e330]:
+              - generic [ref=e331]:
+                - img "INTRA CRM" [ref=e332]
+                - generic [ref=e333]: QUOTATION
+              - generic [ref=e334]:
+                - generic [ref=e335]:
+                  - generic [ref=e336]: "Customer: —"
+                  - generic [ref=e337]: "Phone:"
+                  - generic [ref=e338]: "Location:"
+                - generic [ref=e339]:
+                  - generic [ref=e340]: "No: Assigned on save"
+                  - generic [ref=e341]: "Date: 2 Dec 2026"
+              - table [ref=e342]:
+                - rowgroup [ref=e343]:
+                  - row [ref=e344]:
+                    - columnheader "#" [ref=e345]
+                    - columnheader "Item" [ref=e346]
+                    - columnheader "Description" [ref=e347]
+                    - columnheader "W×H" [ref=e348]
+                    - columnheader "Unit Price" [ref=e349]
+                    - columnheader "Qty" [ref=e350]
+                    - columnheader "Total" [ref=e351]
+                - rowgroup [ref=e352]:
+                  - row [ref=e353]:
+                    - cell "1" [ref=e354]
+                    - cell [ref=e355]
+                    - cell [ref=e356]
+                    - cell [ref=e357]
+                    - cell "0" [ref=e358]
+                    - cell "1" [ref=e359]
+                    - cell "0" [ref=e360]
+                  - row [ref=e361]:
+                    - cell "SUB TOTAL" [ref=e362]
+                    - cell "0" [ref=e363]
+              - generic [ref=e364]:
+                - strong [ref=e366]: INTRA CRM
+                - generic [ref=e367]:
+                  - generic [ref=e368]:
+                    - generic [ref=e369]: DISCOUNT
+                    - generic [ref=e370]: "0"
+                  - generic [ref=e371]:
+                    - generic [ref=e372]: GRAND TOTAL
+                    - strong [ref=e373]: "0"
+              - generic [ref=e374]:
+                - text: Authorized Signatory
+                - strong [ref=e375]: INTRA CRM
+  - status

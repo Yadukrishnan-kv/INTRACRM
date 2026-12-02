@@ -305,10 +305,10 @@ export class DashboardService {
     const targetMinor = targetSource.reduce((sum, row) => sum + Number(row.targetValue), 0);
     const achievementBps = targetMinor > 0 ? salesAchievementBps({ target: targetMinor, achieved: salesMonthMinor }) : null;
     const ordersMonth = quotationsWonMonth._count._all;
-    const staffTop = (staff?.top ?? []).slice(0, 5).map((row) => ({
+    const staffTop = (staff?.leaderboards.salesAchievement ?? []).slice(0, 5).map((row) => ({
       code: row.membershipId,
       label: row.name,
-      value: row.scoreBps ?? 0,
+      value: row.salesAchievementBps ?? 0,
     }));
 
     const leadsWidget = this.toWidgetView({

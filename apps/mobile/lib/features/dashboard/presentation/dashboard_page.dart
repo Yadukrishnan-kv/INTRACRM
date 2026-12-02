@@ -68,6 +68,8 @@ class DashboardPage extends ConsumerWidget {
                       .firstWhere((_) => true, orElse: () => 0);
               final achieved = sales?.month ?? 0;
               final progress = target <= 0 ? 0.0 : (achieved / target).clamp(0.0, 1.0);
+              final achievedPct = target <= 0 ? null : (achieved / target * 100).round();
+              final remaining = target > achieved ? target - achieved : 0;
               return ListView(
                 physics: AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
@@ -132,6 +134,14 @@ class DashboardPage extends ConsumerWidget {
                       children: [
                         Text('MTD Performance', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
                         const SizedBox(height: AppSpacing.sm),
+                        if (target <= 0)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                            child: Text(
+                              'No monthly target set for ${board.month.label}.',
+                              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: context.palette.muted),
+                            ),
+                          ),
                         Row(
                           children: [
                             Expanded(
@@ -143,12 +153,19 @@ class DashboardPage extends ConsumerWidget {
                                   Text('Target', style: Theme.of(context).textTheme.labelMedium),
                                   Text(formatDashboardValue(target, money: true, score: false), style: Theme.of(context).textTheme.titleMedium),
                                   const SizedBox(height: 8),
-                                  Text('Achievement', style: Theme.of(context).textTheme.labelMedium),
+                                  Text('Achieved so far', style: Theme.of(context).textTheme.labelMedium),
                                   Text(formatDashboardValue(achieved, money: true, score: false), style: Theme.of(context).textTheme.titleMedium),
+                                  const SizedBox(height: 8),
+                                  Text('Remaining', style: Theme.of(context).textTheme.labelMedium),
+                                  Text(formatDashboardValue(remaining, money: true, score: false), style: Theme.of(context).textTheme.titleMedium),
                                 ],
                               ),
                             ),
-                            AppDonut(progress: progress, caption: 'Achievement'),
+                            AppDonut(
+                              progress: progress,
+                              label: achievedPct == null ? '—' : '$achievedPct%',
+                              caption: 'Achieved',
+                            ),
                           ],
                         ),
                         Align(
@@ -168,10 +185,10 @@ class DashboardPage extends ConsumerWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Staff Performance (MTD)', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+                        Text('Sales Performance (MTD)', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
                         const SizedBox(height: AppSpacing.sm),
                         if (staff == null || staff.series.isEmpty)
-                          const Text('Staff scores appear once activity is logged.'),
+                          const Text('Sales team scores appear once activity is logged.'),
                         for (final point in (staff?.series ?? const <DashboardSeriesPoint>[]).take(5)) ...[
                           Padding(
                             padding: const EdgeInsets.only(bottom: 12),

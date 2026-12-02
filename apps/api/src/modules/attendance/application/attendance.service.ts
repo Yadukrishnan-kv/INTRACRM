@@ -5,6 +5,7 @@ import { AppException } from '../../../common/exceptions/app.exception';
 import { ErrorCodes } from '../../../common/exceptions/error-codes';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { PERMISSION } from '../../identity/domain/system-roles';
+import { AttendanceSettings, parseAttendanceSettings } from '../domain/attendance-settings';
 import {
   AttendanceDayStatus,
   DEFAULT_ATTENDANCE_TZ,
@@ -18,7 +19,11 @@ import {
   workDateYmd,
 } from '../domain/attendance-types';
 import { AttendanceSessionView, toSessionView } from './attendance.mapper';
-import { AttendanceDayQuery, PunchAttendanceRequest } from '../interface/http/dto/attendance.dto';
+import {
+  AttendanceDayQuery,
+  PunchAttendanceRequest,
+  UpdateAttendanceSettingsRequest,
+} from '../interface/http/dto/attendance.dto';
 
 const sessionInclude = {
   membership: { include: { user: true } },
@@ -69,6 +74,38 @@ export class AttendanceService {
     const membershipId = query.membershipId ?? this.requireMembership(actor);
     const items = await this.buildDays(actor, { from, to, membershipId });
     return { timezone: timeZone, lateAfter: lateAfterLabel(), from, to, items };
+  }
+
+  async getSettings(actor: AuthUser): Promise<AttendanceSettings> {
+    return this.settings(this.requireTenant(actor));
+  }
+
+  async updateSettings(
+    actor: AuthUser,
+    dto: UpdateAttendanceSettingsRequest,
+  ): Promise<AttendanceSettings> {
+    const tenantId = this.requireTenant(actor);
+    const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { settings: true } });
+    const all = ((tenant?.settings as Record<string, unknown> | null) ?? {}) as Record<string, unknown>;
+    const current = parseAttendanceSettings(all);
+    const next: AttendanceSettings = {
+      autoPunchOutEnabled: dto.enabled ?? current.autoPunchOutEnabled,
+      autoPunchOutHour: dto.autoPunchOutHour ?? current.autoPunchOutHour,
+      autoPunchOutMinute: dto.autoPunchOutMinute ?? current.autoPunchOutMinute,
+    };
+    await this.prisma.tenant.update({
+      where: { id: tenantId },
+      data: {
+        settings: { ...all, attendance: next } as unknown as Prisma.InputJsonValue,
+        updatedBy: actor.userId,
+      },
+    });
+    return next;
+  }
+
+  private async settings(tenantId: string): Promise<AttendanceSettings> {
+    const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { settings: true } });
+    return parseAttendanceSettings(tenant?.settings);
   }
 
   async punchIn(actor: AuthUser, dto: PunchAttendanceRequest) {

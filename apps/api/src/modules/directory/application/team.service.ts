@@ -14,6 +14,7 @@ export type TeamView = {
   code: string;
   name: string;
   isActive: boolean;
+  isSalesTeam: boolean;
   memberCount: number;
   members: Array<{
     id: string;
@@ -61,6 +62,7 @@ export class TeamService {
         code: dto.code,
         name: dto.name,
         isActive: true,
+        isSalesTeam: dto.isSalesTeam ?? false,
         createdBy: actor.userId,
       },
       include: {
@@ -82,6 +84,7 @@ export class TeamService {
       data: {
         ...(dto.name ? { name: dto.name } : {}),
         ...(dto.isActive !== undefined ? { isActive: dto.isActive } : {}),
+        ...(dto.isSalesTeam !== undefined ? { isSalesTeam: dto.isSalesTeam } : {}),
         updatedBy: actor.userId,
         version: { increment: 1 },
       },
@@ -211,6 +214,7 @@ export class TeamService {
     code: string;
     name: string;
     isActive: boolean;
+    isSalesTeam: boolean;
     members: Array<{
       membership: {
         id: string;
@@ -226,6 +230,7 @@ export class TeamService {
       code: row.code,
       name: row.name,
       isActive: row.isActive,
+      isSalesTeam: row.isSalesTeam,
       memberCount: live.length,
       members: live.map((item) => ({
         id: item.membership.id,

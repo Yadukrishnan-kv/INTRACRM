@@ -2,6 +2,7 @@ import { request } from '../../api/client';
 import type {
   AttendanceDays,
   AttendanceSession,
+  AttendanceSettings,
   AttendanceTeamReport,
   AttendanceToday,
   ChangeStageBody,
@@ -71,6 +72,9 @@ export const fieldApi = {
     request<AttendanceSession>('/attendance/punch-out', { method: 'POST', body }).then((r) => r.data),
   attendanceTeam: (q: { from?: string; to?: string }) =>
     request<AttendanceTeamReport>('/reports/attendance', { query: q }).then((r) => r.data),
+  attendanceSettings: () => request<AttendanceSettings>('/attendance/settings').then((r) => r.data),
+  updateAttendanceSettings: (body: Partial<{ enabled: boolean; autoPunchOutHour: number; autoPunchOutMinute: number }>) =>
+    request<AttendanceSettings>('/attendance/settings', { method: 'PATCH', body }).then((r) => r.data),
 
   // Pipeline
   board: (pipelineId?: string) =>

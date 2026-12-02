@@ -21,6 +21,7 @@ export type AttendanceSessionView = {
   minutesWorked: number;
   status: 'open' | 'closed';
   notes: string | null;
+  autoPunchedOut: boolean;
   version: number;
 };
 
@@ -37,6 +38,7 @@ export type AttendanceMappedRow = {
   outLng: DecimalLike;
   outAccuracyM: DecimalLike;
   notes: string | null;
+  autoPunchedOut: boolean;
   version: number;
   membership?: { user?: { fullName: string } | null } | null;
 };
@@ -76,6 +78,7 @@ export function toSessionView(row: AttendanceMappedRow, now = new Date()): Atten
     minutesWorked: durationMinutes(row.punchedInAt, row.punchedOutAt ?? now),
     status: closed ? 'closed' : 'open',
     notes: row.notes,
+    autoPunchedOut: row.autoPunchedOut,
     version: row.version,
   };
 }

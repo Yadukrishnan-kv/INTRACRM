@@ -114,12 +114,16 @@ export function TeamsPage() {
 function TeamCreateModal({ onClose }: { onClose: () => void }) {
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
+  const [isSalesTeam, setIsSalesTeam] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const create = useApiMutation(() => adminApi.createTeam({ name: name.trim(), code: code.trim().toLowerCase() }), {
-    success: 'Team created',
-    invalidate,
-    onSuccess: onClose,
-  });
+  const create = useApiMutation(
+    () => adminApi.createTeam({ name: name.trim(), code: code.trim().toLowerCase(), isSalesTeam }),
+    {
+      success: 'Team created',
+      invalidate,
+      onSuccess: onClose,
+    },
+  );
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -155,6 +159,12 @@ function TeamCreateModal({ onClose }: { onClose: () => void }) {
           hint="Short unique code, e.g. north_sales"
           onValue={setCode}
         />
+        <CheckboxField
+          label="Counts as a Sales team"
+          hint="Members of this team appear in Sales Performance reports."
+          checked={isSalesTeam}
+          onValue={setIsSalesTeam}
+        />
       </form>
     </Modal>
   );
@@ -163,12 +173,16 @@ function TeamCreateModal({ onClose }: { onClose: () => void }) {
 function TeamEditModal({ team, onClose }: { team: Team; onClose: () => void }) {
   const [name, setName] = useState(team.name);
   const [active, setActive] = useState(team.isActive);
+  const [isSalesTeam, setIsSalesTeam] = useState(team.isSalesTeam);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const save = useApiMutation(() => adminApi.updateTeam(team.id, { name: name.trim(), isActive: active }), {
-    success: 'Team saved',
-    invalidate,
-    onSuccess: onClose,
-  });
+  const save = useApiMutation(
+    () => adminApi.updateTeam(team.id, { name: name.trim(), isActive: active, isSalesTeam }),
+    {
+      success: 'Team saved',
+      invalidate,
+      onSuccess: onClose,
+    },
+  );
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -196,6 +210,12 @@ function TeamEditModal({ team, onClose }: { team: Team; onClose: () => void }) {
       <form id="admin-team-edit" className="stack" onSubmit={onSubmit} noValidate>
         <TextField label="Team name" required autoFocus value={name} maxLength={80} error={errors.name} onValue={setName} />
         <CheckboxField label="Active" checked={active} onValue={setActive} />
+        <CheckboxField
+          label="Counts as a Sales team"
+          hint="Members of this team appear in Sales Performance reports."
+          checked={isSalesTeam}
+          onValue={setIsSalesTeam}
+        />
       </form>
     </Modal>
   );

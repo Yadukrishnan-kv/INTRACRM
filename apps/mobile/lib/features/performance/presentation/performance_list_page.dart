@@ -179,7 +179,7 @@ class PerformanceListPage extends ConsumerWidget {
                                       SizedBox(
                                         width: 52,
                                         child: Text(
-                                          bpsLabel(item.salesAchievementBps ?? item.scoreBps),
+                                          bpsLabel(item.salesAchievementBps),
                                           textAlign: TextAlign.right,
                                           style: const TextStyle(
                                             fontWeight: FontWeight.w800,

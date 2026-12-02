@@ -1,0 +1,235 @@
+- generic [ref=e2]:
+  - generic [ref=e16]:
+    - complementary [ref=e17]:
+      - generic [ref=e19]:
+        - img "INTRA Living Solutions" [ref=e20]
+        - generic [ref=e21]: INTRA Steel Doors & Windows
+      - navigation "Main" [ref=e22]:
+        - generic [ref=e23]:
+          - link "Dashboard" [ref=e24] [cursor=pointer]:
+            - /url: /dashboard
+          - link "Leads" [ref=e25] [cursor=pointer]:
+            - /url: /leads
+          - link "Pipeline" [ref=e26] [cursor=pointer]:
+            - /url: /pipeline
+          - link "Search" [ref=e27] [cursor=pointer]:
+            - /url: /search
+          - link "Follow-ups" [ref=e28] [cursor=pointer]:
+            - /url: /tasks
+          - link "Calendar" [ref=e29] [cursor=pointer]:
+            - /url: /tasks/calendar
+          - link "Notifications 30" [ref=e30] [cursor=pointer]:
+            - /url: /notifications
+            - text: Notifications
+            - generic [ref=e31]: "30"
+        - generic [ref=e32]:
+          - generic [ref=e33]: Sales
+          - link "Quotations" [ref=e34] [cursor=pointer]:
+            - /url: /quotations
+          - link "Warranties" [ref=e35] [cursor=pointer]:
+            - /url: /warranties
+        - generic [ref=e36]:
+          - generic [ref=e37]: Field
+          - link "Site visits" [ref=e38] [cursor=pointer]:
+            - /url: /visits
+          - link "Attendance" [ref=e39] [cursor=pointer]:
+            - /url: /attendance
+        - generic [ref=e40]:
+          - generic [ref=e41]: Insights
+          - link "Timeline" [ref=e42] [cursor=pointer]:
+            - /url: /timeline
+          - link "Analytics" [ref=e43] [cursor=pointer]:
+            - /url: /analytics
+          - link "Targets" [ref=e44] [cursor=pointer]:
+            - /url: /targets
+          - link "Sales board" [ref=e45] [cursor=pointer]:
+            - /url: /targets/sales-board
+          - link "Performance" [ref=e46] [cursor=pointer]:
+            - /url: /performance
+          - link "Reports" [ref=e47] [cursor=pointer]:
+            - /url: /reports
+        - generic [ref=e48]:
+          - generic [ref=e49]: Admin
+          - link "Settings" [ref=e50] [cursor=pointer]:
+            - /url: /settings
+          - link "Catalog" [ref=e51] [cursor=pointer]:
+            - /url: /catalog
+          - link "Staff" [ref=e52] [cursor=pointer]:
+            - /url: /staff
+          - link "Teams" [ref=e53] [cursor=pointer]:
+            - /url: /teams
+          - link "Roles" [ref=e54] [cursor=pointer]:
+            - /url: /roles
+        - generic [ref=e55]:
+          - generic [ref=e56]: Account
+          - link "Change password" [ref=e57] [cursor=pointer]:
+            - /url: /change-password
+          - link "Notification preferences" [ref=e58] [cursor=pointer]:
+            - /url: /settings/notifications
+          - link "Sessions" [ref=e59] [cursor=pointer]:
+            - /url: /sessions
+      - generic [ref=e60]:
+        - generic [ref=e61]:
+          - generic [aria-hidden] [ref=e62]: PA
+          - generic [ref=e63]:
+            - strong [ref=e64]: Platform Admin
+            - generic [ref=e65]: admin@intraleads.local
+        - button "Sign out" [ref=e66] [cursor=pointer]
+    - main [ref=e67]:
+      - generic [ref=e68]:
+        - generic [ref=e69]:
+          - heading "Dashboard" [level=1] [ref=e70]
+          - paragraph [ref=e71]: 2 December 2026 · updated 2 Dec 2026, 11:17 am
+        - generic [ref=e72]:
+          - link "My dashboard" [ref=e73] [cursor=pointer]:
+            - /url: /dashboard/me
+          - button "Refresh" [ref=e74] [cursor=pointer]
+      - generic [ref=e75]:
+        - region "Key figures" [ref=e76]:
+          - link "Today's Follow-ups 0" [ref=e77] [cursor=pointer]:
+            - /url: /tasks/calendar
+            - generic [ref=e78]:
+              - generic [aria-hidden] [ref=e79]: 📅
+              - generic [ref=e80]: Today's Follow-ups
+            - strong [ref=e82]: "0"
+          - link "MTD Billing ₹0 0%" [ref=e83] [cursor=pointer]:
+            - /url: /reports/sales
+            - generic [ref=e84]:
+              - generic [aria-hidden] [ref=e85]: ₹
+              - generic [ref=e86]: MTD Billing
+            - generic [ref=e87]:
+              - strong [ref=e88]: ₹0
+              - generic [ref=e89]: 0%
+          - link "Target Achieved 0%" [ref=e90] [cursor=pointer]:
+            - /url: /targets/sales-board
+            - generic [ref=e91]:
+              - generic [aria-hidden] [ref=e92]: 🎯
+              - generic [ref=e93]: Target Achieved
+            - strong [ref=e95]: 0%
+          - link "Active Leads 15 0%" [ref=e96] [cursor=pointer]:
+            - /url: /leads
+            - generic [ref=e97]:
+              - generic [aria-hidden] [ref=e98]: 👥
+              - generic [ref=e99]: Active Leads
+            - generic [ref=e100]:
+              - strong [ref=e101]: "15"
+              - generic [ref=e102]: 0%
+          - link "Pending Quotations 5" [ref=e103] [cursor=pointer]:
+            - /url: /quotations
+            - generic [ref=e104]:
+              - generic [aria-hidden] [ref=e105]: 📄
+              - generic [ref=e106]: Pending Quotations
+            - strong [ref=e108]: "5"
+          - link "Won This Month 0 ▼ -100%" [ref=e109] [cursor=pointer]:
+            - /url: /reports/sales
+            - generic [ref=e110]:
+              - generic [aria-hidden] [ref=e111]: 🏆
+              - generic [ref=e112]: Won This Month
+            - generic [ref=e113]:
+              - strong [ref=e114]: "0"
+              - generic [ref=e115]: ▼ -100%
+        - generic [ref=e116]:
+          - heading "Today at a Glance" [level=2] [ref=e117]
+          - generic [ref=e118]:
+            - generic [ref=e119]:
+              - strong [ref=e120]: "0"
+              - text: New Leads
+            - generic [ref=e121]:
+              - strong [ref=e122]: "0"
+              - text: Follow-ups Today
+            - generic [ref=e123]:
+              - strong [ref=e124]: "5"
+              - text: Quotation Follow-up
+            - generic [ref=e125]:
+              - strong [ref=e126]: "0"
+              - text: Orders Won
+            - generic [ref=e127]:
+              - strong [ref=e128]: ₹0
+              - text: Today's Sales
+            - generic [ref=e129]:
+              - strong [ref=e130]: ₹0
+              - text: Today's Target
+        - generic [ref=e131]:
+          - generic [ref=e132]:
+            - heading "Follow-up Alerts" [level=2] [ref=e133]
+            - link [ref=e134] [cursor=pointer]:
+              - /url: /tasks?view=overdue
+              - generic [ref=e135]:
+                - generic [aria-hidden] [ref=e136]: ⚠
+                - text: Overdue Follow-ups
+              - strong [ref=e137]: "7"
+            - link [ref=e138] [cursor=pointer]:
+              - /url: /tasks?bucket=today
+              - generic [ref=e139]:
+                - generic [aria-hidden] [ref=e140]: ⏱
+                - text: Follow-ups Due Today
+              - strong [ref=e141]: "0"
+            - link [ref=e142] [cursor=pointer]:
+              - /url: /quotations
+              - generic [ref=e143]:
+                - generic [aria-hidden] [ref=e144]: 📄
+                - text: Quotation Follow-ups
+              - strong [ref=e145]: "5"
+          - generic [ref=e146]:
+            - heading "MTD Performance" [level=2] [ref=e147]
+            - paragraph [ref=e148]: No monthly target set for Dec 2026.
+            - generic [ref=e149]:
+              - generic [ref=e150]:
+                - term [ref=e151]: Month
+                - definition [ref=e152]: Dec 2026
+                - term [ref=e153]: Target
+                - definition [ref=e154]: ₹0
+                - term [ref=e155]: Achieved so far
+                - definition [ref=e156]: ₹0
+                - term [ref=e157]: Remaining
+                - definition [ref=e158]: ₹0
+              - generic [ref=e163]:
+                - strong [ref=e164]: —
+                - generic [ref=e165]: Achieved
+            - link "View details" [ref=e167] [cursor=pointer]:
+              - /url: /dashboard/sales
+        - generic [ref=e168]:
+          - heading "Sales Performance (MTD)" [level=2] [ref=e169]
+          - paragraph [ref=e170]: Sales team scores appear once activity is logged.
+          - link "View all" [ref=e172] [cursor=pointer]:
+            - /url: /performance
+        - generic [ref=e173]:
+          - heading "Widgets" [level=2] [ref=e174]
+          - generic [ref=e175]:
+            - link "Today's leads 0 Today" [ref=e176] [cursor=pointer]:
+              - /url: /dashboard/leads
+              - generic [ref=e177]: Today's leads
+              - generic [ref=e178]:
+                - strong [ref=e179]: "0"
+                - generic [ref=e180]: Today
+            - link "Follow-ups 0 Due today" [ref=e181] [cursor=pointer]:
+              - /url: /dashboard/follow_ups
+              - generic [ref=e182]: Follow-ups
+              - generic [ref=e183]:
+                - strong [ref=e184]: "0"
+                - generic [ref=e185]: Due today
+            - link "Quotations 0 Sent today" [ref=e186] [cursor=pointer]:
+              - /url: /dashboard/quotations
+              - generic [ref=e187]: Quotations
+              - generic [ref=e188]:
+                - strong [ref=e189]: "0"
+                - generic [ref=e190]: Sent today
+            - link "Orders 0 Today" [ref=e191] [cursor=pointer]:
+              - /url: /dashboard/orders
+              - generic [ref=e192]: Orders
+              - generic [ref=e193]:
+                - strong [ref=e194]: "0"
+                - generic [ref=e195]: Today
+            - link "Sales ₹0 Today" [ref=e196] [cursor=pointer]:
+              - /url: /dashboard/sales
+              - generic [ref=e197]: Sales
+              - generic [ref=e198]:
+                - strong [ref=e199]: ₹0
+                - generic [ref=e200]: Today
+            - link "Staff performance 0% Average score" [ref=e201] [cursor=pointer]:
+              - /url: /dashboard/staff_performance
+              - generic [ref=e202]: Staff performance
+              - generic [ref=e203]:
+                - strong [ref=e204]: 0%
+                - generic [ref=e205]: Average score
+  - status

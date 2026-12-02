@@ -2,6 +2,7 @@ import { P } from '../../auth/permissions';
 import { guarded, type FeatureModule } from '../types';
 import { ChangePasswordPage, ForgotPasswordPage, ResetPasswordPage, SessionsPage } from './AccountPages';
 import './admin.css';
+import { AttendanceSettingsPage } from './AttendanceSettingsPage';
 import { CatalogFormPage, CatalogHubPage, CatalogListPage } from './CatalogPages';
 import { GeneralSettingsPage } from './GeneralSettingsPage';
 import { MemberRolesPage, PermissionMatrixPage, RoleFormPage, RolesPage } from './RbacPages';
@@ -24,6 +25,7 @@ export const adminModule: FeatureModule = {
     { path: 'settings/general', element: guarded(settings, <GeneralSettingsPage />) },
     { path: 'settings/general/taxes', element: guarded(settings, <TaxesPage />) },
     { path: 'settings/general/quotations', element: guarded(settings, <QuotationSettingsPage />) },
+    { path: 'settings/general/attendance', element: guarded(settings, <AttendanceSettingsPage />) },
 
     { path: 'catalog', element: guarded(settings, <CatalogHubPage />) },
     { path: 'catalog/:kind', element: guarded(settings, <CatalogListPage />) },

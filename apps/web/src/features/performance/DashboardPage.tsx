@@ -84,6 +84,8 @@ function FounderDashboard() {
   const target = metricValue(sales, 'target');
   const achieved = sales?.month ?? 0;
   const progress = target <= 0 ? 0 : Math.min(achieved / target, 1);
+  const achievedPct = target <= 0 ? null : Math.round((achieved / target) * 100);
+  const remaining = Math.max(target - achieved, 0);
 
   return (
     <>
@@ -171,16 +173,21 @@ function FounderDashboard() {
 
             <section className="card">
               <h2 className="perf-section-title">MTD Performance</h2>
+              {target <= 0 ? (
+                <p className="muted">No monthly target set for {data.month.label}.</p>
+              ) : null}
               <div className="perf-figures">
                 <dl>
                   <dt>Month</dt>
                   <dd>{data.month.label}</dd>
                   <dt>Target</dt>
                   <dd>{formatMoney(target)}</dd>
-                  <dt>Achievement</dt>
+                  <dt>Achieved so far</dt>
                   <dd>{formatMoney(achieved)}</dd>
+                  <dt>Remaining</dt>
+                  <dd>{formatMoney(remaining)}</dd>
                 </dl>
-                <Donut value={progress} caption="Achievement" />
+                <Donut value={progress} label={achievedPct === null ? '—' : `${achievedPct}%`} caption="Achieved" />
               </div>
               <div className="btn-row" style={{ justifyContent: 'flex-end' }}>
                 <Link to="/dashboard/sales">View details</Link>
@@ -189,9 +196,9 @@ function FounderDashboard() {
           </div>
 
           <section className="card">
-            <h2 className="perf-section-title">Staff Performance (MTD)</h2>
+            <h2 className="perf-section-title">Sales Performance (MTD)</h2>
             {!staff || staff.series.length === 0 ? (
-              <p className="muted">Staff scores appear once activity is logged.</p>
+              <p className="muted">Sales team scores appear once activity is logged.</p>
             ) : (
               <div className="stack" style={{ gap: 12 }}>
                 {staff.series.slice(0, 5).map((point) => (
