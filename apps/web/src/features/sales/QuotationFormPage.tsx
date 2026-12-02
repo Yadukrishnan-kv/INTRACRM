@@ -720,6 +720,7 @@ function QuotationForm({
           width: l.width,
           height: l.height,
           opening: l.opening,
+          unit: l.unit,
           quantity: Number(l.quantity) || 1,
           unitPriceMinor: draftUnitPriceMinor(l, step),
         }))}
