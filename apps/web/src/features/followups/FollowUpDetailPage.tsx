@@ -108,6 +108,12 @@ export function FollowUpDetailPage() {
               <p className="prewrap">{item.notes}</p>
             </div>
           ) : null}
+          {item.outcomeNotes ? (
+            <div>
+              <h3 className="section-title">Outcome notes</h3>
+              <p className="prewrap">{item.outcomeNotes}</p>
+            </div>
+          ) : null}
         </section>
 
         <section className="card stack">

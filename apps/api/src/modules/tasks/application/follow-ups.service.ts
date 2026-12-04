@@ -10,6 +10,7 @@ import {
   encodeCursor,
 } from '../../../common/pagination/cursor-page';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { PERMISSION } from '../../identity/domain/system-roles';
 import { TIMELINE_EVENT } from '../../activities/domain/timeline-events';
 import { TimelineWriter } from '../../activities/application/timeline.writer';
 import { AuditWriter, trackPayload } from '../../audit/application/audit.writer';
@@ -95,8 +96,9 @@ export class FollowUpsService {
     if (query.leadId) {
       where.leadId = query.leadId;
     }
-    if (query.assignedToMembershipId) {
-      where.assignedToMembershipId = query.assignedToMembershipId;
+    const assignedToMembershipId = this.scopeAssignedToMembershipId(actor, query.assignedToMembershipId);
+    if (assignedToMembershipId) {
+      where.assignedToMembershipId = assignedToMembershipId;
     }
     if (query.type) {
       where.type = query.type;
@@ -460,7 +462,7 @@ export class FollowUpsService {
           status: FollowUpStatus.completed,
           completedAt: new Date(),
           completedActivityId: activity.id,
-          notes: dto.notes?.trim() || followUp.notes,
+          outcomeNotes: dto.notes?.trim() || followUp.outcomeNotes,
           updatedBy: actor.userId,
           version: { increment: 1 },
         },
@@ -662,6 +664,27 @@ export class FollowUpsService {
       });
     }
     return actor.tenantId;
+  }
+
+  /**
+   * Sales Staff only ever see their own follow-ups; Admin/Business Manager (who hold
+   * dashboard:read, the same split used for the dashboard home page) see the whole tenant.
+   */
+  private scopeAssignedToMembershipId(actor: AuthUser, requested?: string): string | undefined {
+    if (actor.permissions?.includes(PERMISSION.dashboardRead)) {
+      return requested;
+    }
+    if (requested && requested !== actor.membershipId) {
+      throw new AppException(HttpStatus.FORBIDDEN, "Cannot read another staff member's follow-ups", {
+        code: ErrorCodes.FORBIDDEN,
+      });
+    }
+    if (!actor.membershipId) {
+      throw new AppException(HttpStatus.BAD_REQUEST, 'Membership required', {
+        code: ErrorCodes.BAD_REQUEST,
+      });
+    }
+    return actor.membershipId;
   }
 
   private async tenantZone(tenantId: string): Promise<string> {

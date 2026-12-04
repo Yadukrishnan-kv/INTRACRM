@@ -81,6 +81,13 @@ export class FollowUpListQuery extends CursorPageQueryDto {
   dueTo?: string;
 }
 
+export class FollowUpDashboardQuery {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID()
+  assignedToMembershipId?: string;
+}
+
 export class FollowUpCalendarQuery {
   @ApiPropertyOptional({ description: 'Month to paint, YYYY-MM. Defaults to the current month.' })
   @IsOptional()
@@ -223,7 +230,7 @@ export class CancelFollowUpRequest {
 }
 
 export class CompleteFollowUpRequest {
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ description: 'Outcome note: what happened. Stored separately from the scheduling note.' })
   @IsOptional()
   @IsString()
   @MaxLength(2000)

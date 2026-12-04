@@ -14,6 +14,8 @@ import '../../../design_system/tokens/app_spacing.dart';
 import '../../../features/auth/application/auth_controller.dart';
 import '../../../l10n/app_strings.dart';
 import '../../../router/app_routes.dart';
+import '../../comms/application/comms_providers.dart';
+import '../../comms/domain/comms_models.dart';
 import '../../leads/domain/lead.dart';
 import '../application/follow_up_providers.dart';
 import 'follow_up_widgets.dart';
@@ -93,6 +95,52 @@ class _FollowUpDetailPageState extends ConsumerState<FollowUpDetailPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(result.failure.message)),
       );
+    }
+  }
+
+  /// Logs the call through the comms API, then hands the `tel:` URI it returns
+  /// to the launcher — same path as the follow-up calendar's call button.
+  Future<void> _call(String leadId) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final result = unwrapComms<CommsResult>(await ref.read(commsApiProvider).call(leadId));
+    if (!mounted) {
+      return;
+    }
+    switch (result) {
+      case Err(:final failure):
+        messenger.showSnackBar(SnackBar(content: Text(failure.message)));
+      case Success(:final value):
+        final uri = value.launchUri;
+        if (uri != null && !value.sentByGateway) {
+          final opened = await ref.read(commsLauncherProvider).open(uri);
+          if (!opened) {
+            messenger.showSnackBar(const SnackBar(content: Text(AppStrings.callCouldNotOpen)));
+            return;
+          }
+        }
+        messenger.showSnackBar(const SnackBar(content: Text(AppStrings.callConnecting)));
+    }
+  }
+
+  /// Opens a WhatsApp chat with the lead's number, with no prefilled message —
+  /// same comms-logging path as the call button above.
+  Future<void> _whatsapp(String leadId) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final result = unwrapComms<CommsResult>(await ref.read(commsApiProvider).whatsapp(leadId));
+    if (!mounted) {
+      return;
+    }
+    switch (result) {
+      case Err(:final failure):
+        messenger.showSnackBar(SnackBar(content: Text(failure.message)));
+      case Success(:final value):
+        final uri = value.launchUri;
+        if (uri != null && !value.sentByGateway) {
+          final opened = await ref.read(commsLauncherProvider).open(uri);
+          if (!opened) {
+            messenger.showSnackBar(const SnackBar(content: Text(AppStrings.couldNotOpenWhatsapp)));
+          }
+        }
     }
   }
 
@@ -239,6 +287,28 @@ class _FollowUpDetailPageState extends ConsumerState<FollowUpDetailPage> {
                   Text('Rescheduled ${item.rescheduleCount} time(s)'),
                 ],
                 const SizedBox(height: AppSpacing.lg),
+                if (item.leadId != null && (item.leadPhone ?? '').isNotEmpty) ...[
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () => _call(item.leadId!),
+                          icon: const Icon(Icons.phone, size: 18),
+                          label: const Text(AppStrings.call),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () => _whatsapp(item.leadId!),
+                          icon: const Icon(Icons.chat, size: 18),
+                          label: const Text(AppStrings.whatsapp),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                ],
                 if (item.isPending && user?.canUpdateFollowUp == true) ...[
                   AppButton(
                     label: AppStrings.editFollowUp,

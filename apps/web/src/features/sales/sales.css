@@ -193,11 +193,11 @@ table.quote-items { table-layout: fixed; width: 1017px; }
 .quote-items input:read-only:focus { box-shadow: none; border-color: var(--border); }
 .quote-items td.num input { text-align: right; font-variant-numeric: tabular-nums; max-width: 130px; margin-left: auto; display: block; }
 .quote-desc { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.quote-size select { margin-bottom: 8px; }
-.quote-size-dims { display: flex; align-items: center; gap: 8px; }
-.quote-size-dims input { width: 85px; flex: 0 0 auto; }
-.quote-size-dims span { color: var(--muted); font-weight: 600; }
-.quote-size small.field-error { display: block; margin-top: 6px; }
+.quote-size-dims { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.quote-size-dims input { flex: 1 1 0; min-width: 0; }
+.quote-size-dims span { flex: none; color: var(--muted); font-weight: 600; }
+.quote-opening input { padding-left: 6px; padding-right: 6px; }
+.quote-size small.field-error, .quote-opening small.field-error { display: block; margin-top: 6px; }
 .quote-formula { margin: 0; padding: 10px 14px; border-radius: var(--radius-sm); background: var(--teal-soft); color: var(--teal-dark); font-size: 0.82rem; line-height: 1.6; }
 .quote-formula br + * { font-size: 0.78rem; opacity: 0.9; }
 

@@ -1289,6 +1289,7 @@ model FollowUp {
   status                  FollowUpStatus @default(pending)
   completedAt             DateTime?      @map("completed_at") @db.Timestamptz(6)
   completedActivityId     String?        @map("completed_activity_id") @db.Uuid
+  outcomeNotes            String?        @map("outcome_notes")
   rescheduleCount         Int            @default(0) @map("reschedule_count")
   lastRescheduledAt       DateTime?      @map("last_rescheduled_at") @db.Timestamptz(6)
   createdAt               DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)

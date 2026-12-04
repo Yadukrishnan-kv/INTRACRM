@@ -56,6 +56,7 @@ export type LeadFollowUp = {
   type: string;
   title: string;
   notes: string | null;
+  outcomeNotes: string | null;
   status: string;
   dueAt: string;
   priority: number;

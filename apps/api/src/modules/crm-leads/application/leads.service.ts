@@ -207,13 +207,14 @@ export class LeadsService {
   async list(actor: AuthUser, query: LeadListQuery) {
     const tenantId = this.requireTenant(actor);
     const limit = query.limit ?? DEFAULT_PAGE_LIMIT;
+    const ownerMembershipId = this.scopeOwnerMembershipId(actor, query.ownerMembershipId);
     const where: Prisma.LeadWhereInput = {
       tenantId,
       deletedAt: null,
       ...(query.quality ? { quality: query.quality } : {}),
       ...(query.sourceId ? { sourceId: query.sourceId } : {}),
       ...(query.categoryId ? { categoryId: query.categoryId } : {}),
-      ...(query.ownerMembershipId ? { ownerMembershipId: query.ownerMembershipId } : {}),
+      ...(ownerMembershipId ? { ownerMembershipId } : {}),
       ...(query.status ? { lifecycleStatus: query.status } : {}),
       ...(query.stageName ? { stage: { name: query.stageName } } : {}),
       ...(query.city ? { city: query.city } : {}),
@@ -1097,6 +1098,27 @@ export class LeadsService {
       });
     }
     return actor.tenantId;
+  }
+
+  /**
+   * Sales Staff only ever see their own leads; Admin/Business Manager (who hold
+   * dashboard:read, the same split used for the dashboard home page) see the whole tenant.
+   */
+  private scopeOwnerMembershipId(actor: AuthUser, requested?: string): string | undefined {
+    if (actor.permissions?.includes(PERMISSION.dashboardRead)) {
+      return requested;
+    }
+    if (requested && requested !== actor.membershipId) {
+      throw new AppException(HttpStatus.FORBIDDEN, "Cannot read another staff member's leads", {
+        code: ErrorCodes.FORBIDDEN,
+      });
+    }
+    if (!actor.membershipId) {
+      throw new AppException(HttpStatus.BAD_REQUEST, 'Membership required', {
+        code: ErrorCodes.BAD_REQUEST,
+      });
+    }
+    return actor.membershipId;
   }
 
   private toListView(row: LeadRow | LeadDetailRow): LeadView {

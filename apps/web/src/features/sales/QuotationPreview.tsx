@@ -71,6 +71,7 @@ export function QuotationPreview(p: QuotationPreviewProps) {
               <th>Item</th>
               <th>Description</th>
               <th>W×H</th>
+              <th>Opening</th>
               <th>Unit</th>
               <th>Unit Price</th>
               <th>Qty</th>
@@ -83,7 +84,8 @@ export function QuotationPreview(p: QuotationPreviewProps) {
                 <td>{i + 1}</td>
                 <td>{l.itemCode}</td>
                 <td className="qp-desc">{l.description.split('\n').filter((x) => x.trim()).map((x, k) => <div key={k}>• {x.trim()}</div>)}</td>
-                <td>{l.opening || (l.width || l.height ? `${l.width || '—'}×${l.height || '—'}` : '')}</td>
+                <td>{l.width || l.height ? `${l.width || '—'}×${l.height || '—'}` : ''}</td>
+                <td>{l.opening || ''}</td>
                 <td>{l.unit}</td>
                 <td>{money(l.unitPriceMinor)}</td>
                 <td>{l.quantity}</td>
@@ -93,12 +95,12 @@ export function QuotationPreview(p: QuotationPreviewProps) {
             {p.charges.map((c, i) => (
               <tr key={`c${i}`}>
                 <td />
-                <td colSpan={6}>{c.description}</td>
+                <td colSpan={7}>{c.description}</td>
                 <td>{money(c.amountMinor)}</td>
               </tr>
             ))}
             <tr className="qp-sub">
-              <td colSpan={7}>SUB TOTAL</td>
+              <td colSpan={8}>SUB TOTAL</td>
               <td>{money(p.totals.subtotalMinor)}</td>
             </tr>
           </tbody>

@@ -26,8 +26,6 @@ import { QUOTATION_STATUSES } from '../../../domain/quotation-types';
 export const MARGIN_TYPES = ['percent', 'fixed'] as const;
 export type MarginType = (typeof MARGIN_TYPES)[number];
 
-export const OPENINGS = ['LH', 'RH'] as const;
-export type Opening = (typeof OPENINGS)[number];
 
 export class QuotationItemInput {
   @ApiPropertyOptional()
@@ -75,10 +73,11 @@ export class QuotationItemInput {
   @Min(0)
   height?: number;
 
-  @ApiPropertyOptional({ enum: OPENINGS, description: 'Door opening hand. Mutually exclusive with width/height.' })
+  @ApiPropertyOptional({ description: 'Door/door-frame opening side, e.g. RH, LH, or free text.' })
   @IsOptional()
-  @IsIn([...OPENINGS])
-  opening?: Opening;
+  @IsString()
+  @MaxLength(50)
+  opening?: string;
 
   @ApiPropertyOptional({ default: 'Nos' })
   @IsOptional()

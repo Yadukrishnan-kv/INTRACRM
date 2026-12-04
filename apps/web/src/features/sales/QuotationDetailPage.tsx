@@ -115,7 +115,7 @@ function QuotationDetail({ q }: { q: Quotation }) {
   const next = can(P.quotationAccept) ? statusActions(q) : [];
   const canIssueWarranty = can(P.warrantyCreate) && (q.status === 'approved' || q.status === 'won');
   const canDownloadPdf = canDownloadQuotationPdf(q);
-  const pdfTitle = canDownloadPdf ? undefined : 'Available once the quotation is approved';
+  const pdfTitle = canDownloadPdf ? undefined : 'Available while the quotation is in draft, or once it is approved';
   const busy = send.isPending || followUp.isPending || status.isPending || remove.isPending || deleteLine.isPending;
   const currentIndex = QUOTATION_STATUSES.indexOf(q.status as (typeof QUOTATION_STATUSES)[number]);
 
@@ -356,6 +356,7 @@ function QuotationDetail({ q }: { q: Quotation }) {
                   <th>Item</th>
                   <th>Description</th>
                   <th className="num">Size (W×H)</th>
+                  <th className="num">Opening</th>
                   <th className="num">Qty</th>
                   <th className="num">Unit price</th>
                   <th className="num">Tax</th>
@@ -371,7 +372,8 @@ function QuotationDetail({ q }: { q: Quotation }) {
                       {line.description}
                       {line.productName ? <div className="muted small">{line.productName}</div> : null}
                     </td>
-                    <td className="num">{line.opening ?? (line.width != null || line.height != null ? `${line.width ?? '—'} × ${line.height ?? '—'}` : '—')}</td>
+                    <td className="num">{line.width != null || line.height != null ? `${line.width ?? '—'} × ${line.height ?? '—'}` : '—'}</td>
+                    <td className="num">{line.opening ?? '—'}</td>
                     <td className="num">{line.quantity}</td>
                     <td className="num">{formatMoney(line.unitPriceMinor, q.currency)}</td>
                     <td className="num">{line.taxBps ? formatBps(line.taxBps) : '—'}</td>

@@ -19,8 +19,8 @@ describe('quotation pipeline', () => {
     expect(allowedNextStatuses('won')).toEqual([]);
   });
 
-  it('only offers the PDF once approved or won', () => {
-    expect(canDownloadQuotationPdf('draft')).toBe(false);
+  it('offers the PDF while drafting, and again once approved or won', () => {
+    expect(canDownloadQuotationPdf('draft')).toBe(true);
     expect(canDownloadQuotationPdf('sent')).toBe(false);
     expect(canDownloadQuotationPdf('negotiation')).toBe(false);
     expect(canDownloadQuotationPdf('approved')).toBe(true);

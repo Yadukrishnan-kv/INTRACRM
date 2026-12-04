@@ -4,7 +4,7 @@ import { AuthUser } from '../../../common/auth/current-user.decorator';
 import { AppException } from '../../../common/exceptions/app.exception';
 import { ErrorCodes } from '../../../common/exceptions/error-codes';
 import { PrismaService } from '../../../prisma/prisma.service';
-import { SYSTEM_ROLE } from '../../identity/domain/system-roles';
+import { PERMISSION, SYSTEM_ROLE } from '../../identity/domain/system-roles';
 import { NotificationWriter } from '../../notifications/application/notification.writer';
 import { toFollowUpView } from './follow-up.mapper';
 import {
@@ -50,9 +50,10 @@ export class FollowUpEngineService {
     private readonly notifications: NotificationWriter,
   ) {}
 
-  async dashboard(actor: AuthUser) {
+  async dashboard(actor: AuthUser, requestedAssignedToMembershipId?: string) {
     const tenantId = this.requireTenant(actor);
     const tenant = await this.requireTenantRow(tenantId);
+    const assignedToMembershipId = this.scopeAssignedToMembershipId(actor, requestedAssignedToMembershipId);
     const now = new Date();
     const timeZone = tenant.timezone;
     const nextDay = startOfNextZonedDay(now, timeZone);
@@ -61,6 +62,7 @@ export class FollowUpEngineService {
       deletedAt: null,
       status: FollowUpStatus.pending,
       lead: { deletedAt: null },
+      ...(assignedToMembershipId ? { assignedToMembershipId } : {}),
     } satisfies Prisma.FollowUpWhereInput;
 
     const managerCutoff = new Date(
@@ -76,7 +78,7 @@ export class FollowUpEngineService {
           where: { ...pending, dueAt: { gte: now, lt: nextDay } },
         }),
         this.prisma.followUp.count({ where: { ...pending, dueAt: { gte: nextDay } } }),
-        this.prisma.lead.count({ where: this.gapWhere(tenantId) }),
+        this.prisma.lead.count({ where: this.gapWhere(tenantId, assignedToMembershipId) }),
         this.prisma.followUp.findMany({
           where: { ...pending, dueAt: { lt: now } },
           include: pendingFollowUpInclude,
@@ -96,7 +98,7 @@ export class FollowUpEngineService {
           take: 5,
         }),
         this.prisma.lead.findMany({
-          where: this.gapWhere(tenantId),
+          where: this.gapWhere(tenantId, assignedToMembershipId),
           include: { owner: { include: { user: true } } },
           orderBy: { updatedAt: 'desc' },
           take: 5,
@@ -149,8 +151,9 @@ export class FollowUpEngineService {
 
   async gaps(actor: AuthUser) {
     const tenantId = this.requireTenant(actor);
+    const assignedToMembershipId = this.scopeAssignedToMembershipId(actor);
     const rows = await this.prisma.lead.findMany({
-      where: this.gapWhere(tenantId),
+      where: this.gapWhere(tenantId, assignedToMembershipId),
       include: { owner: { include: { user: true } } },
       orderBy: { updatedAt: 'desc' },
       take: 50,
@@ -457,13 +460,36 @@ export class FollowUpEngineService {
     return `${followUp.title} for ${leadNumber} (${leadDisplayLabel(followUp.lead)}) ${clause}.`;
   }
 
-  private gapWhere(tenantId: string): Prisma.LeadWhereInput {
+  private gapWhere(tenantId: string, ownerMembershipId?: string): Prisma.LeadWhereInput {
     return {
       tenantId,
       deletedAt: null,
       lifecycleStatus: LeadLifecycleStatus.open,
       followUps: { none: { status: FollowUpStatus.pending, deletedAt: null } },
+      ...(ownerMembershipId ? { ownerMembershipId } : {}),
     };
+  }
+
+  /**
+   * Sales Staff only ever see their own follow-ups/leads here; Admin/Business Manager
+   * (who hold dashboard:read, the same split used for the dashboard home page) see the
+   * whole tenant, or a specific staff member's data when they explicitly pick one.
+   */
+  private scopeAssignedToMembershipId(actor: AuthUser, requested?: string): string | undefined {
+    if (actor.permissions?.includes(PERMISSION.dashboardRead)) {
+      return requested;
+    }
+    if (requested && requested !== actor.membershipId) {
+      throw new AppException(HttpStatus.FORBIDDEN, "Cannot read another staff member's follow-ups", {
+        code: ErrorCodes.FORBIDDEN,
+      });
+    }
+    if (!actor.membershipId) {
+      throw new AppException(HttpStatus.BAD_REQUEST, 'Membership required', {
+        code: ErrorCodes.BAD_REQUEST,
+      });
+    }
+    return actor.membershipId;
   }
 
   private async requireTenantRow(tenantId: string) {

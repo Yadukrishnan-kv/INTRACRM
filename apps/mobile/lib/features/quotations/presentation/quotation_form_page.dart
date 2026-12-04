@@ -48,7 +48,7 @@ class _LineDraft {
     description.text = item.description;
     width.text = item.width == null ? '' : '${item.width}';
     height.text = item.height == null ? '' : '${item.height}';
-    opening = item.opening;
+    opening.text = item.opening ?? '';
     unit.text = item.unit;
     quantity.text = '${item.quantity}';
     productId = item.productId;
@@ -70,8 +70,8 @@ class _LineDraft {
   final unitPrice = TextEditingController();
   String? productId;
 
-  /// Door opening hand ('LH' or 'RH'). Mutually exclusive with width/height.
-  String? opening;
+  /// Door/door-frame opening side, e.g. "RH", "LH", or free text.
+  final opening = TextEditingController();
 
   bool get hasPurchase => purchase.text.trim().isNotEmpty;
   int get qty => int.tryParse(quantity.text.trim()) ?? 1;
@@ -85,7 +85,7 @@ class _LineDraft {
   }
 
   void dispose() {
-    for (final c in [itemCode, description, width, height, unit, quantity, purchase, margin, unitPrice]) {
+    for (final c in [itemCode, description, width, height, opening, unit, quantity, purchase, margin, unitPrice]) {
       c.dispose();
     }
   }
@@ -100,12 +100,9 @@ class _LineDraft {
       if (itemCode.text.trim().isNotEmpty) 'itemCode': itemCode.text.trim(),
       'description': desc,
       'quantity': qty,
-      if (opening != null)
-        'opening': opening
-      else ...{
-        if (double.tryParse(width.text.trim()) != null) 'width': double.parse(width.text.trim()),
-        if (double.tryParse(height.text.trim()) != null) 'height': double.parse(height.text.trim()),
-      },
+      if (double.tryParse(width.text.trim()) != null) 'width': double.parse(width.text.trim()),
+      if (double.tryParse(height.text.trim()) != null) 'height': double.parse(height.text.trim()),
+      if (opening.text.trim().isNotEmpty) 'opening': opening.text.trim(),
       'unit': unit.text.trim().isEmpty ? 'Nos' : unit.text.trim(),
       'taxBps': taxBps,
       if (hasPurchase) ...{
@@ -166,7 +163,7 @@ class _QuotationFormPageState extends ConsumerState<QuotationFormPage> {
   var _isDraft = true;
   var _gstInclusive = true;
   var _customerView = false;
-  var _roundingStep = 10000;
+  var _roundingStep = 5000;
   var _lines = [_LineDraft()];
   var _charges = [for (final label in _chargePresets) _ChargeDraft(label)];
   var _specs = <_SpecDraft>[];
@@ -563,10 +560,9 @@ class _QuotationFormPageState extends ConsumerState<QuotationFormPage> {
         child: ListTile(
           title: Text('${line.itemCode.text.isEmpty ? '' : '${line.itemCode.text} · '}${line.description.text}'),
           subtitle: Text([
-            if (line.opening != null)
-              line.opening!
-            else if (line.width.text.isNotEmpty || line.height.text.isNotEmpty)
+            if (line.width.text.isNotEmpty || line.height.text.isNotEmpty)
               '${line.width.text.isEmpty ? '—' : line.width.text} × ${line.height.text.isEmpty ? '—' : line.height.text}',
+            if (line.opening.text.trim().isNotEmpty) line.opening.text.trim(),
             'Qty ${line.qty}',
             _money(unit),
           ].join(' · ')),
@@ -591,34 +587,24 @@ class _QuotationFormPageState extends ConsumerState<QuotationFormPage> {
             const SizedBox(height: AppSpacing.sm),
             _field(line.description, 'Description (one point per line)', maxLines: 4),
             const SizedBox(height: AppSpacing.sm),
+            Row(children: [
+              Expanded(child: _field(line.width, 'Width', keyboardType: _decimal)),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(child: _field(line.height, 'Height', keyboardType: _decimal)),
+            ]),
+            const SizedBox(height: AppSpacing.sm),
+            _field(line.opening, 'Opening (RH / LH / custom)'),
+            const SizedBox(height: AppSpacing.xs),
             Wrap(
               spacing: AppSpacing.xs,
               children: [
-                ChoiceChip(
-                  label: const Text('Size (W × H)'),
-                  selected: line.opening == null,
-                  onSelected: (_) => setState(() => line.opening = null),
-                ),
-                for (final hand in const ['LH', 'RH'])
-                  ChoiceChip(
+                for (final hand in const ['RH', 'LH'])
+                  ActionChip(
                     label: Text(hand),
-                    selected: line.opening == hand,
-                    onSelected: (_) => setState(() {
-                      line.opening = hand;
-                      line.width.clear();
-                      line.height.clear();
-                    }),
+                    onPressed: () => setState(() => line.opening.text = hand),
                   ),
               ],
             ),
-            if (line.opening == null) ...[
-              const SizedBox(height: AppSpacing.sm),
-              Row(children: [
-                Expanded(child: _field(line.width, 'Width', keyboardType: _decimal)),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(child: _field(line.height, 'Height', keyboardType: _decimal)),
-              ]),
-            ],
             const SizedBox(height: AppSpacing.sm),
             Row(children: [
               Expanded(child: _field(line.unit, 'Unit')),

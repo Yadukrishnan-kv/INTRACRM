@@ -36,7 +36,7 @@ class QuotationItem {
   final double? width;
   final double? height;
 
-  /// Door opening hand ('LH' or 'RH'). Mutually exclusive with width/height.
+  /// Door/door-frame opening side, e.g. "RH", "LH", or free text.
   final String? opening;
   final String unit;
 
@@ -53,7 +53,9 @@ class QuotationItem {
       if (itemCode != null && itemCode!.isNotEmpty) 'itemCode': itemCode,
       'description': description,
       'quantity': quantity,
-      if (opening != null) 'opening': opening else ...{'width': ?width, 'height': ?height},
+      'width': ?width,
+      'height': ?height,
+      if (opening != null) 'opening': opening,
       'unit': unit,
       'taxBps': taxBps,
       if (vendor) ...{
@@ -266,9 +268,11 @@ class Quotation {
       status != QuotationStatuses.lost;
 
   /// Mirrors apps/api .../domain/quotation-types.ts canDownloadQuotationPdf:
-  /// the PDF is only offered once the quotation is approved or won.
+  /// offered while the quotation is a draft, and again once approved or won.
   bool get canDownloadPdf =>
-      status == QuotationStatuses.approved || status == QuotationStatuses.won;
+      status == QuotationStatuses.draft ||
+      status == QuotationStatuses.approved ||
+      status == QuotationStatuses.won;
   String get displayTitle => title?.trim().isNotEmpty == true ? title! : quotationNumber;
   String get totalLabel => '₹${(totalMinor / 100).toStringAsFixed(0)}';
   String get predictionLabel {
@@ -612,7 +616,7 @@ class QuotationCatalog {
     this.products = const [],
     this.taxes = const [],
     this.defaultGstBps = 1800,
-    this.roundingStepMinor = 10000,
+    this.roundingStepMinor = 5000,
     this.defaultTerms = '',
     this.defaultSpecs = const [],
   });
@@ -639,7 +643,7 @@ class QuotationCatalog {
           if (item is Map<String, dynamic>) QuotationTax.fromJson(item),
       ],
       defaultGstBps: json['defaultGstBps'] as int? ?? 1800,
-      roundingStepMinor: json['roundingStepMinor'] as int? ?? 10000,
+      roundingStepMinor: json['roundingStepMinor'] as int? ?? 5000,
       defaultTerms: json['defaultTerms'] as String? ?? '',
       defaultSpecs: [
         for (final item in json['defaultSpecs'] as List<dynamic>? ?? const [])

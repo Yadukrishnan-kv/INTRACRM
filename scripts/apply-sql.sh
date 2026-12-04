@@ -28,6 +28,7 @@ intra_leads_lead_district.sql
 intra_leads_lead_pipeline.sql
 intra_leads_activity_timeline.sql
 intra_leads_follow_ups.sql
+intra_leads_follow_up_outcome_notes.sql
 intra_leads_follow_up_engine.sql
 intra_leads_site_visits.sql
 intra_leads_quotations.sql

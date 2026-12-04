@@ -24,7 +24,7 @@ export const keys = {
   detail: (id: string) => ['follow-ups', 'detail', id] as const,
   calendar: (month: string, assignee: string, type: string) => ['follow-ups', 'calendar', month, assignee, type] as const,
   day: (day: string, assignee: string, type: string) => ['follow-ups', 'day', day, assignee, type] as const,
-  dashboard: ['follow-ups', 'engine', 'dashboard'] as const,
+  dashboard: (assignee: string) => ['follow-ups', 'engine', 'dashboard', assignee] as const,
   gaps: ['follow-ups', 'engine', 'gaps'] as const,
   notifications: ['notifications'] as const,
   inbox: ['notifications', 'inbox'] as const,
@@ -52,7 +52,8 @@ export const followUpsApi = {
     request<FollowUp>(`/follow-ups/${id}/complete`, { method: 'POST', body }).then((r) => r.data),
   calendar: (month: string | undefined, assignedToMembershipId?: string, type?: string) =>
     request<CalendarMonth>('/follow-ups/calendar', { query: { month, assignedToMembershipId, type } }).then((r) => r.data),
-  dashboard: () => request<EngineDashboard>('/follow-ups/engine/dashboard').then((r) => r.data),
+  dashboard: (assignedToMembershipId?: string) =>
+    request<EngineDashboard>('/follow-ups/engine/dashboard', { query: { assignedToMembershipId } }).then((r) => r.data),
   gaps: () => request<FollowUpGap[]>('/follow-ups/engine/gaps').then((r) => r.data),
   run: () => request<EngineRunResult>('/follow-ups/engine/run', { method: 'POST' }).then((r) => r.data),
 };

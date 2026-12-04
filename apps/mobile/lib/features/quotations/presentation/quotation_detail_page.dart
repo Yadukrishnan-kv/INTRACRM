@@ -446,10 +446,9 @@ class _QuotationDetailPageState extends ConsumerState<QuotationDetailPage> {
                       subtitle: Text(
                         [
                           if (line.productName != null) line.productName!,
-                          if (line.opening != null)
-                            line.opening!
-                          else if (line.width != null || line.height != null)
+                          if (line.width != null || line.height != null)
                             '${line.width ?? '—'} × ${line.height ?? '—'}',
+                          if (line.opening != null && line.opening!.trim().isNotEmpty) line.opening!,
                           'Qty ${line.quantity} ${line.unit}',
                           minorToRupeesLabel(line.unitPriceMinor),
                           if (line.taxBps > 0) '${(line.taxBps / 100).toStringAsFixed(0)}% tax',
@@ -519,7 +518,7 @@ class _QuotationDetailPageState extends ConsumerState<QuotationDetailPage> {
               const Padding(
                 padding: EdgeInsets.only(bottom: AppSpacing.sm),
                 child: Text(
-                  'Available once the quotation is approved',
+                  'Available while the quotation is in draft, or once it is approved',
                   style: TextStyle(fontStyle: FontStyle.italic),
                 ),
               )

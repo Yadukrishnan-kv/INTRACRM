@@ -19,6 +19,7 @@ import {
   CompleteFollowUpRequest,
   CreateFollowUpRequest,
   FollowUpCalendarQuery,
+  FollowUpDashboardQuery,
   FollowUpListQuery,
   RescheduleFollowUpRequest,
   UpdateFollowUpRequest,
@@ -47,8 +48,8 @@ export class FollowUpsController {
 
   @Get('engine/dashboard')
   @RequirePermissions(PERMISSION.followUpRead)
-  dashboard(@CurrentUser() actor: AuthUser) {
-    return this.engine.dashboard(actor);
+  dashboard(@CurrentUser() actor: AuthUser, @Query() query: FollowUpDashboardQuery) {
+    return this.engine.dashboard(actor, query.assignedToMembershipId);
   }
 
   @Get('engine/gaps')

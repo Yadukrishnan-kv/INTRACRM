@@ -100,7 +100,7 @@ function QuotationForm({
 }) {
   const navigate = useNavigate();
   const products: QuotationProduct[] = catalog?.products ?? [];
-  const step = catalog?.roundingStepMinor ?? 10_000;
+  const step = catalog?.roundingStepMinor ?? 5_000;
   const [header, setHeader] = useState<Header>(() => ({
     leadId: existing?.leadId ?? presetLeadId,
     title: existing?.title ?? '',
@@ -305,7 +305,7 @@ function QuotationForm({
   const statusLabel = existing ? (QUOTATION_STATUS_LABELS[existing.status] ?? existing.status) : 'Draft';
   const busy = save.isPending || saveAndSend.isPending;
   const canDownloadPdf = !!existing && canDownloadQuotationPdf(existing);
-  const pdfTitle = !existing ? 'Save the quotation first' : canDownloadPdf ? undefined : 'Available once the quotation is approved';
+  const pdfTitle = !existing ? 'Save the quotation first' : canDownloadPdf ? undefined : 'Available while the quotation is in draft, or once it is approved';
   const shareWhatsApp = () => {
     if (!existing || !canDownloadQuotationPdf(existing)) return;
     void salesApi.quotationPdf(existing.id, existing.quotationNumber);
@@ -405,6 +405,7 @@ function QuotationForm({
                   <th>Item</th>
                   <th>Description</th>
                   <th className="num">Size (W×H)</th>
+                  <th className="num">Opening</th>
                   <th className="num">Unit price</th>
                   <th className="num">Qty</th>
                   <th className="num">Total</th>
@@ -418,7 +419,8 @@ function QuotationForm({
                       <td>{i + 1}</td>
                       <td>{l.itemCode || '—'}</td>
                       <td style={{ whiteSpace: 'pre-line' }}>{l.description}</td>
-                      <td className="num">{l.opening || (l.width || l.height ? `${l.width || '—'} × ${l.height || '—'}` : '—')}</td>
+                      <td className="num">{l.width || l.height ? `${l.width || '—'} × ${l.height || '—'}` : '—'}</td>
+                      <td className="num">{l.opening || '—'}</td>
                       <td className="num">{formatMoney(unit)}</td>
                       <td className="num">{l.quantity}</td>
                       <td className="num">{formatMoney(unit * (Number(l.quantity) || 1))}</td>
@@ -449,18 +451,23 @@ function QuotationForm({
               </div>
             </div>
             {catalogError ? <p className="muted small">Product catalog unavailable; enter lines manually.</p> : null}
+            <datalist id="opening-options">
+              <option value="RH">Right (RH)</option>
+              <option value="LH">Left (LH)</option>
+            </datalist>
             <div className="table-wrap">
               <table className="table quote-items">
                 <colgroup>
                   <col style={{ width: 32 }} />
                   <col style={{ width: 200 }} />
-                  <col style={{ width: 230 }} />
-                  <col style={{ width: 70 }} />
-                  <col style={{ width: 100 }} />
-                  <col style={{ width: 80 }} />
-                  <col style={{ width: 100 }} />
-                  <col style={{ width: 80 }} />
-                  <col style={{ width: 85 }} />
+                  <col style={{ width: 170 }} />
+                  <col style={{ width: 105 }} />
+                  <col style={{ width: 65 }} />
+                  <col style={{ width: 95 }} />
+                  <col style={{ width: 75 }} />
+                  <col style={{ width: 95 }} />
+                  <col style={{ width: 75 }} />
+                  <col style={{ width: 65 }} />
                   <col style={{ width: 40 }} />
                 </colgroup>
                 <thead>
@@ -468,6 +475,7 @@ function QuotationForm({
                     <th>#</th>
                     <th>Item Description</th>
                     <th>Size (W × H)</th>
+                    <th>Opening</th>
                     <th>Unit</th>
                     <th className="num">Purchase Price (₹)</th>
                     <th className="num">Margin %</th>
@@ -501,23 +509,24 @@ function QuotationForm({
                           {err.description ? <small className="field-error">{err.description}</small> : null}
                         </td>
                         <td className="quote-size">
-                          <select
-                            aria-label="Opening"
-                            value={line.opening}
-                            onChange={(e) => setLine(line.key, { opening: e.target.value, width: '', height: '' })}
-                          >
-                            <option value="">Size (W × H)</option>
-                            <option value="LH">LH</option>
-                            <option value="RH">RH</option>
-                          </select>
-                          {line.opening ? null : (
-                            <div className="quote-size-dims">
-                              <input aria-label="Width" inputMode="decimal" placeholder="Width" value={line.width} onChange={(e) => setLine(line.key, { width: e.target.value })} />
-                              <span>×</span>
-                              <input aria-label="Height" inputMode="decimal" placeholder="Height" value={line.height} onChange={(e) => setLine(line.key, { height: e.target.value })} />
-                            </div>
-                          )}
+                          <div className="quote-size-dims">
+                            <input aria-label="Width" inputMode="decimal" placeholder="Width" value={line.width} onChange={(e) => setLine(line.key, { width: e.target.value })} />
+                            <span>×</span>
+                            <input aria-label="Height" inputMode="decimal" placeholder="Height" value={line.height} onChange={(e) => setLine(line.key, { height: e.target.value })} />
+                          </div>
                           {err.width || err.height ? <small className="field-error">{err.width ?? err.height}</small> : null}
+                        </td>
+                        <td className="quote-opening">
+                          <input
+                            aria-label="Opening"
+                            list="opening-options"
+                            maxLength={50}
+                            placeholder="RH/LH"
+                            aria-invalid={!!err.opening}
+                            value={line.opening}
+                            onChange={(e) => setLine(line.key, { opening: e.target.value })}
+                          />
+                          {err.opening ? <small className="field-error">{err.opening}</small> : null}
                         </td>
                         <td>
                           <input aria-label="Unit" maxLength={20} value={line.unit} onChange={(e) => setLine(line.key, { unit: e.target.value })} />

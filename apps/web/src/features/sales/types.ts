@@ -48,8 +48,8 @@ export type QuotationItem = {
   itemCode: string | null;
   width: number | null;
   height: number | null;
-  /** Door opening hand. Mutually exclusive with width/height. */
-  opening: Opening | null;
+  /** Door/door-frame opening side, e.g. "RH", "LH", or free text. */
+  opening: string | null;
   unit: string;
   /** Purchase (vendor) price per unit — internal. */
   vendorPriceMinor: number | null;
@@ -60,7 +60,6 @@ export type QuotationItem = {
 };
 
 export type MarginType = 'percent' | 'fixed';
-export type Opening = 'LH' | 'RH';
 
 export type QuotationSpec = { label: string; value: string };
 
@@ -180,7 +179,7 @@ export type QuotationItemInput = {
   itemCode?: string;
   width?: number;
   height?: number;
-  opening?: Opening;
+  opening?: string;
   unit?: string;
   unitPriceMinor?: number;
   vendorPriceMinor?: number;

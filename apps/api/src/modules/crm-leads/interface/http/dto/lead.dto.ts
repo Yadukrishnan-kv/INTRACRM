@@ -320,7 +320,7 @@ export class CreateActivityRequest {
 }
 
 export class CompleteFollowUpRequest {
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ description: 'Outcome note: what happened. Stored separately from the scheduling note.' })
   @IsOptional()
   @IsString()
   @MaxLength(2000)

@@ -126,7 +126,7 @@ export type QuotationLineDraft = {
   description: string;
   width: string;
   height: string;
-  /** Door opening hand ('LH' | 'RH' | ''). Mutually exclusive with width/height. */
+  /** Door/door-frame opening side, e.g. "RH", "LH", or free text. */
   opening: string;
   unit: string;
   quantity: string;
@@ -274,7 +274,7 @@ export function isBlankLine(line: QuotationLineDraft | WarrantyLineDraft): boole
 }
 
 export type LineErrors = Partial<
-  Record<'description' | 'quantity' | 'unitPrice' | 'purchasePrice' | 'marginPct' | 'width' | 'height', string>
+  Record<'description' | 'quantity' | 'unitPrice' | 'purchasePrice' | 'marginPct' | 'width' | 'height' | 'opening', string>
 >;
 
 function optionalNumber(text: string): number | null | undefined {
@@ -301,6 +301,8 @@ export function validateQuotationLines(
     const height = optionalNumber(line.height);
     if (width === null) e.width = 'Enter a number.';
     if (height === null) e.height = 'Enter a number.';
+    const opening = line.opening.trim();
+    if (opening.length > 50) e.opening = 'At most 50 characters.';
     const price: Partial<QuotationItemInput> = {};
     if (hasPurchase(line)) {
       const purchase = parseRupees(line.purchasePrice);
@@ -321,14 +323,14 @@ export function validateQuotationLines(
       errors[line.key] = e;
       continue;
     }
-    const opening = line.opening === 'LH' || line.opening === 'RH' ? line.opening : undefined;
     items.push({
       ...(line.productId ? { productId: line.productId } : {}),
       ...(line.itemCode.trim() ? { itemCode: line.itemCode.trim() } : {}),
       description,
       quantity: qty,
-      // Opening and size are mutually exclusive per line.
-      ...(opening ? { opening } : { ...(width != null ? { width } : {}), ...(height != null ? { height } : {}) }),
+      ...(width != null ? { width } : {}),
+      ...(height != null ? { height } : {}),
+      ...(opening ? { opening } : {}),
       unit: line.unit.trim() || 'Nos',
       taxBps,
       ...price,
@@ -368,7 +370,9 @@ export function quotationItemToInput(row: QuotationItem): QuotationItemInput {
     ...(row.itemCode ? { itemCode: row.itemCode } : {}),
     description: row.description,
     quantity: row.quantity,
-    ...(row.opening ? { opening: row.opening } : { ...(row.width != null ? { width: row.width } : {}), ...(row.height != null ? { height: row.height } : {}) }),
+    ...(row.width != null ? { width: row.width } : {}),
+    ...(row.height != null ? { height: row.height } : {}),
+    ...(row.opening ? { opening: row.opening } : {}),
     unit: row.unit,
     taxBps: row.taxBps,
     ...(vendor
@@ -397,8 +401,9 @@ export const isDraft = (q: Pick<Quotation, 'status'>) => q.status === 'draft';
 /** Anything not yet won/lost can still be edited (a sent quotation becomes a new revision). */
 export const isEditable = (q: Pick<Quotation, 'status'>) => !['won', 'lost'].includes(q.status);
 export const isPending = (q: Pick<Quotation, 'status'>) => !['draft', 'won', 'lost'].includes(q.status);
-/** Mirrors apps/api .../domain/quotation-types.ts canDownloadQuotationPdf: the PDF is only offered once approved. */
-export const canDownloadQuotationPdf = (q: Pick<Quotation, 'status'>) => q.status === 'approved' || q.status === 'won';
+/** Mirrors apps/api .../domain/quotation-types.ts canDownloadQuotationPdf: offered while draft, and once approved. */
+export const canDownloadQuotationPdf = (q: Pick<Quotation, 'status'>) =>
+  q.status === 'draft' || q.status === 'approved' || q.status === 'won';
 
 /** Status buttons offered on the detail page (send has its own action). */
 export function statusActions(q: Pick<Quotation, 'nextStatuses'>): string[] {

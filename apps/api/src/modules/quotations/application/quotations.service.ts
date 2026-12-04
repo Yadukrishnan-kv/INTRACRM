@@ -506,7 +506,7 @@ export class QuotationsService {
     const tenantId = this.requireTenant(actor);
     const row = await this.requireQuotation(tenantId, quotationId);
     if (!canDownloadQuotationPdf(row.status)) {
-      throw new AppException(HttpStatus.CONFLICT, 'The PDF is available once the quotation is approved', {
+      throw new AppException(HttpStatus.CONFLICT, 'The PDF is available while the quotation is in draft, or once it is approved', {
         code: ErrorCodes.CONFLICT,
       });
     }

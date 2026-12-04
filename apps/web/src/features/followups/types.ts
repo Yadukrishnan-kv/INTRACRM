@@ -21,6 +21,7 @@ export type FollowUp = {
   type: string;
   title: string;
   notes: string | null;
+  outcomeNotes: string | null;
   dueAt: string;
   remindAt: string | null;
   priority: number;

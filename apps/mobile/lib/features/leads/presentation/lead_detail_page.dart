@@ -571,12 +571,19 @@ class _LeadDetailPageState extends ConsumerState<LeadDetailPage> {
                     contentPadding: EdgeInsets.zero,
                     leading: Icon(followUpTypeIcon(item.type), color: item.overdue ? AppColors.danger : AppColors.teal),
                     title: Text(item.title),
-                    subtitle: Text(
-                      [
-                        FollowUpTypes.title(item.type),
-                        if (item.overdue) AppStrings.overdue else item.status,
-                        item.dueAt.toLocal().toString().substring(0, 16),
-                      ].join(' · '),
+                    subtitle: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          [
+                            FollowUpTypes.title(item.type),
+                            if (item.overdue) AppStrings.overdue else item.status,
+                            item.dueAt.toLocal().toString().substring(0, 16),
+                          ].join(' · '),
+                        ),
+                        if (item.notes != null && item.notes!.isNotEmpty) Text(item.notes!),
+                      ],
                     ),
                     trailing: item.isPending && user?.canCompleteFollowUp == true
                         ? TextButton(

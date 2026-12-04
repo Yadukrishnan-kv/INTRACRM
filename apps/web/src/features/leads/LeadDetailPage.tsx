@@ -354,6 +354,13 @@ function FollowUpsCard({ lead }: { lead: LeadDetail }) {
                     </button>
                   ) : null}
                 </div>
+                {f.notes ? <p className="muted small prewrap">{f.notes}</p> : null}
+                {f.outcomeNotes ? (
+                  <p className="muted small prewrap">
+                    <strong>Outcome: </strong>
+                    {f.outcomeNotes}
+                  </p>
+                ) : null}
               </li>
             );
           })}

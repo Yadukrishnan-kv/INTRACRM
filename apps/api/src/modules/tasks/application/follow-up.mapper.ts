@@ -7,6 +7,7 @@ export type FollowUpView = {
   type: string;
   title: string;
   notes: string | null;
+  outcomeNotes: string | null;
   dueAt: string;
   remindAt: string | null;
   priority: number;
@@ -33,6 +34,7 @@ export type FollowUpMappedRow = {
   type: FollowUpType | string;
   title: string;
   notes: string | null;
+  outcomeNotes?: string | null;
   dueAt: Date;
   remindAt?: Date | null;
   priority: number;
@@ -74,6 +76,7 @@ export function toFollowUpView(
     type: row.type,
     title: row.title,
     notes: row.notes,
+    outcomeNotes: row.outcomeNotes ?? null,
     dueAt: row.dueAt.toISOString(),
     remindAt: row.remindAt?.toISOString() ?? null,
     priority: row.priority,

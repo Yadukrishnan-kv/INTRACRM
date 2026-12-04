@@ -14,7 +14,7 @@ export type QuotationSettings = {
   defaultSpecs: SpecRow[];
 };
 
-export const DEFAULT_ROUNDING_STEP_MINOR = 10_000;
+export const DEFAULT_ROUNDING_STEP_MINOR = 5_000;
 
 const str = (v: unknown) => (typeof v === 'string' ? v : '');
 const int = (v: unknown, fallback: number, min: number, max: number) =>

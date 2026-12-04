@@ -39,7 +39,10 @@ export function FollowUpsPage() {
       { replace: true },
     );
 
-  const dashboard = useQuery({ queryKey: keys.dashboard, queryFn: followUpsApi.dashboard });
+  const dashboard = useQuery({
+    queryKey: keys.dashboard(filter.assignee ?? ''),
+    queryFn: () => followUpsApi.dashboard(filter.assignee || undefined),
+  });
   const showGaps = filter.bucket === 'no_follow_up';
   const list = useCursorList(keys.list(listParams), (cursor) => followUpsApi.list(listParams, cursor));
 

@@ -116,25 +116,29 @@ export async function buildQuotationPdf(input: QuotationPdfInput): Promise<Buffe
     // the customer-facing ones, so one PDF serves both purposes.
     const cols = [
       { label: 'S. No', w: 20 },
-      { label: 'ITEM', w: 45 },
-      { label: 'DESCRIPTION', w: 118 },
+      { label: 'ITEM', w: 40 },
+      { label: 'DESCRIPTION', w: 110 },
       { label: 'WIDTH', w: 28 },
       { label: 'HEIGHT', w: 28 },
-      { label: 'DP UNIT PRICE', w: 48 },
-      { label: 'DP TOTAL', w: 48 },
+      { label: 'OPENING', w: 32 },
+      { label: 'DP UNIT PRICE', w: 45 },
+      { label: 'DP TOTAL', w: 45 },
       { label: 'MARGIN %', w: 28 },
-      { label: 'MARGIN', w: 40 },
-      { label: 'UNIT PRICE', w: 48 },
+      { label: 'MARGIN', w: 37 },
+      { label: 'UNIT PRICE', w: 45 },
       { label: 'QTY', w: 24 },
-      { label: 'TOTAL', w: 64 },
+      { label: 'TOTAL', w: 57 },
     ];
-    const DP_UNIT = 5;
-    const DP_TOTAL = 6;
-    const MARGIN_PCT = 7;
-    const MARGIN_VAL = 8;
-    const UNIT_PRICE = 9;
-    const QTY = 10;
-    const TOTAL = 11;
+    const WIDTH = 3;
+    const HEIGHT = 4;
+    const OPENING = 5;
+    const DP_UNIT = 6;
+    const DP_TOTAL = 7;
+    const MARGIN_PCT = 8;
+    const MARGIN_VAL = 9;
+    const UNIT_PRICE = 10;
+    const QTY = 11;
+    const TOTAL = 12;
     const colX: number[] = [];
     cols.reduce((acc, col, i) => ((colX[i] = acc), acc + col.w), X);
     const HEADER_H = 18;
@@ -169,13 +173,9 @@ export async function buildQuotationPdf(input: QuotationPdfInput): Promise<Buffe
       text(String(index + 1), colX[0]!, mid, cols[0]!.w, { align: 'center' });
       text(item.itemCode ?? '', colX[1]!, mid, cols[1]!.w, { align: 'center' });
       text(body, colX[2]!, y + 5, cols[2]!.w);
-      if (item.opening) {
-        // Door hand (LH/RH) and window size are mutually exclusive per line.
-        text(item.opening, colX[3]!, mid, cols[3]!.w, { align: 'center' });
-      } else {
-        text(sizeText(item.width), colX[3]!, mid, cols[3]!.w, { align: 'center' });
-        text(sizeText(item.height), colX[4]!, mid, cols[4]!.w, { align: 'center' });
-      }
+      text(sizeText(item.width), colX[WIDTH]!, mid, cols[WIDTH]!.w, { align: 'center' });
+      text(sizeText(item.height), colX[HEIGHT]!, mid, cols[HEIGHT]!.w, { align: 'center' });
+      text(item.opening ?? '', colX[OPENING]!, mid, cols[OPENING]!.w, { align: 'center' });
       if (item.vendorPriceMinor != null) {
         const dpTotal = item.vendorPriceMinor * item.quantity;
         const marginValue = item.unitPriceMinor * item.quantity - dpTotal;
@@ -227,8 +227,8 @@ export async function buildQuotationPdf(input: QuotationPdfInput): Promise<Buffe
     text(bank[0] ?? '', X, y + 20, 120, { bold: true, align: 'center', size: 7.5 });
     text(bank.slice(1).join('\n'), X, y + 33, 120, { align: 'center', size: 7 });
     text(`For ${company}`, X + 120, y + 14, midX - X - 120, { align: 'center', size: 8, bold: true });
+    cell(midX, y, profitW, boxH);
     if (dpTotalSum > 0) {
-      cell(midX, y, profitW, boxH);
       text('PROFIT AFTER DISCOUNT', midX, y + 14, profitW, { bold: true, align: 'center', size: 7.5 });
       text(pdfAmount(q.profitMinor, true), midX, y + 40, profitW, { bold: true, align: 'center', size: 11 });
     }
