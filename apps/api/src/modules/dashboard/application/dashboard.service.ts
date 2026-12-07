@@ -272,7 +272,8 @@ export class DashboardService {
         where: {
           tenantId,
           deletedAt: null,
-          metricCode: 'revenue',
+          // Paired with salesMonthMinor (quotation won), so Sales Achievement, not Billing.
+          metricCode: 'sales_achievement',
           periodType: PeriodType.monthly,
           periodStart: ymdToUtcDate(month.start),
           periodEnd: ymdToUtcDate(month.end),
@@ -548,7 +549,8 @@ export class DashboardService {
         where: {
           tenantId,
           deletedAt: null,
-          metricCode: 'revenue',
+          // 'target_achieved' tile tracks Sales Achievement (the primary report), not Billing.
+          metricCode: 'sales_achievement',
           periodType: PeriodType.monthly,
           scopeType: TargetScopeType.tenant,
           productId: null,

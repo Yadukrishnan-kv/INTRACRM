@@ -16,6 +16,7 @@ export function PerformancePage() {
   const periodType = params.get('period') === 'daily' ? 'daily' : 'monthly';
   const periodStart = params.get('start') ?? '';
   const teamId = params.get('team') ?? '';
+  const basis = params.get('basis') === 'billing' ? 'billing' : 'sales';
   const boardCode = (LEADERBOARDS.find((b) => b.code === params.get('board'))?.code ?? 'overall') as LeaderboardCode;
   const update = (patch: Record<string, string>) =>
     setParams(
@@ -31,7 +32,7 @@ export function PerformancePage() {
     );
 
   const catalog = useQuery({ queryKey: perfKeys.performanceCatalog, queryFn: perfApi.performanceCatalog, staleTime: 5 * 60_000 });
-  const q: PerformanceQuery = { periodType, periodStart: periodStart || undefined, teamId: teamId || undefined };
+  const q: PerformanceQuery = { periodType, periodStart: periodStart || undefined, teamId: teamId || undefined, basis };
   const board = useQuery({ queryKey: perfKeys.leaderboard(q), queryFn: () => perfApi.leaderboard(q) });
   const rows = board.data ? (boardCode === 'overall' ? board.data.standings : board.data.leaderboards[boardCode]) : [];
   const totals = performanceTotals(rows);
@@ -96,7 +97,20 @@ export function PerformancePage() {
             ))}
           </select>
         ) : null}
+        <div className="perf-segment" role="group" aria-label="Achievement basis">
+          <button type="button" aria-pressed={basis === 'sales'} onClick={() => update({ basis: '' })}>
+            Sales achievement
+          </button>
+          <button type="button" aria-pressed={basis === 'billing'} onClick={() => update({ basis: 'billing' })}>
+            Billing report
+          </button>
+        </div>
       </div>
+      <p className="muted small">
+        {basis === 'billing'
+          ? 'Billing report — revenue counted when the final bill is generated.'
+          : 'Sales achievement — revenue counted when the quotation is won.'}
+      </p>
 
       <div className="btn-row chip-scroll perf-chip-row" role="group" aria-label="Leaderboard">
         {LEADERBOARDS.map((b) => (
@@ -132,8 +146,8 @@ export function PerformancePage() {
                 <tr>
                   <th>Staff</th>
                   <th className="num">Target</th>
-                  <th className="num">Achieved</th>
-                  <th className="num">Sales %</th>
+                  <th className="num">{basis === 'billing' ? 'Billed' : 'Achieved'}</th>
+                  <th className="num">{basis === 'billing' ? 'Billing %' : 'Sales %'}</th>
                   <th className="num">Lead conv.</th>
                   <th className="num">Follow-ups</th>
                   <th className="num">Quotation conv.</th>

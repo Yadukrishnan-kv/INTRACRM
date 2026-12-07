@@ -12,6 +12,7 @@ import {
 import { AuthUser } from '../../../common/auth/current-user.decorator';
 import { AppException } from '../../../common/exceptions/app.exception';
 import { ErrorCodes } from '../../../common/exceptions/error-codes';
+import { INVOICE_STATUS } from '../../billing/domain/billing';
 import {
   buildPageMeta,
   decodeCursor,
@@ -355,6 +356,11 @@ export class TargetsService {
       where.periodStart = { lte: ymdToUtcDate(today) };
       where.periodEnd = { gte: ymdToUtcDate(today) };
     }
+    if (query.month) {
+      const bounds = monthBoundsFromYmd(`${query.month}-01`);
+      where.periodStart = { lte: ymdToUtcDate(bounds.end) };
+      where.periodEnd = { gte: ymdToUtcDate(bounds.start) };
+    }
     if (query.cursor) {
       try {
         const cursor = decodeCursor(query.cursor);
@@ -634,7 +640,8 @@ export class TargetsService {
     const today = formatYmd(now, timeZone);
     const periodCode: BoardPeriodCode = query.period ?? 'this_month';
     const scopeCode: BoardScopeCode = query.scope ?? 'tenant';
-    const metricCode = query.metricCode ?? 'revenue';
+    // 'Monthly Sales Target' is the primary Sales Achievement board, not Billing.
+    const metricCode = query.metricCode ?? 'sales_achievement';
     const limit = query.limit ?? SALES_BOARD_LIMIT;
     const period = boardPeriodBounds(periodCode, today);
     const range = periodRangeUtc(period.start, period.end, timeZone);
@@ -919,6 +926,27 @@ export class TargetsService {
 
     switch (params.metricCode) {
       case 'revenue': {
+        // Billing Target: bills actually generated, grouped via the invoice's quotation.
+        const rows = await this.prisma.billingInvoice.findMany({
+          where: {
+            tenantId: params.tenantId,
+            deletedAt: null,
+            status: { notIn: [INVOICE_STATUS.cancelled, INVOICE_STATUS.void] },
+            createdAt: window,
+            quotation: { assignedToMembershipId: ids },
+          },
+          select: { totalMinor: true, quotation: { select: { assignedToMembershipId: true } } },
+        });
+        for (const row of rows) {
+          const memberId = row.quotation?.assignedToMembershipId;
+          if (memberId) {
+            out.set(memberId, (out.get(memberId) ?? 0) + Number(row.totalMinor));
+          }
+        }
+        return out;
+      }
+      case 'sales_achievement': {
+        // Sales Achievement: order confirmed (quotation won), billing not required.
         const rows = await this.prisma.quotation.groupBy({
           by: ['assignedToMembershipId'],
           _sum: { totalMinor: true },
@@ -1041,7 +1069,22 @@ export class TargetsService {
       }
     };
 
-    if (params.metricCode === 'revenue' || params.metricCode === 'quotations_accepted') {
+    if (params.metricCode === 'revenue') {
+      const rows = await this.prisma.billingInvoice.findMany({
+        where: {
+          tenantId: params.tenantId,
+          deletedAt: null,
+          status: { notIn: [INVOICE_STATUS.cancelled, INVOICE_STATUS.void] },
+          createdAt: window,
+          quotation: { assignedToMembershipId: ids },
+        },
+        select: { createdAt: true, totalMinor: true },
+        take: SALES_BOARD_SERIES_CAP,
+      });
+      for (const row of rows) {
+        add(row.createdAt, Number(row.totalMinor));
+      }
+    } else if (params.metricCode === 'sales_achievement' || params.metricCode === 'quotations_accepted') {
       const rows = await this.prisma.quotation.findMany({
         where: {
           tenantId: params.tenantId,
@@ -1054,7 +1097,7 @@ export class TargetsService {
         take: SALES_BOARD_SERIES_CAP,
       });
       for (const row of rows) {
-        add(row.wonAt, params.metricCode === 'revenue' ? Number(row.totalMinor) : 1);
+        add(row.wonAt, params.metricCode === 'sales_achievement' ? Number(row.totalMinor) : 1);
       }
     } else if (params.metricCode === 'follow_ups_completed') {
       const rows = await this.prisma.followUp.findMany({
@@ -1294,6 +1337,10 @@ export class TargetsService {
       : undefined;
     switch (params.metricCode) {
       case 'revenue':
+        // 'revenue' is the Billing Target: actual bills generated, used for incentives.
+        return this.sumBilling(params, memberFilter);
+      case 'sales_achievement':
+        // Sales Achievement: counted the moment the order is confirmed (quotation won), billing not required.
         return this.sumRevenue(params, memberFilter);
       case 'units_sold':
         return this.sumUnitsSold(params, memberFilter);
@@ -1412,6 +1459,37 @@ export class TargetsService {
         status: QuotationStatus.won,
         wonAt: { gte: params.from, lt: params.toExclusive },
         ...(memberFilter ? { assignedToMembershipId: memberFilter } : {}),
+      },
+    });
+    return Number(agg._sum.totalMinor ?? 0);
+  }
+
+  /**
+   * The Billing Target's achieved value: actual bills generated in the period.
+   * Invoices carry no per-line product/category breakdown, so a product- or
+   * category-scoped billing target falls back to the sale-value estimate.
+   */
+  private async sumBilling(
+    params: {
+      tenantId: string;
+      productId: string | null;
+      categoryId: string | null;
+      from: Date;
+      toExclusive: Date;
+    },
+    memberFilter: { in: string[] } | undefined,
+  ): Promise<number> {
+    if (params.productId || params.categoryId) {
+      return this.sumRevenue(params, memberFilter);
+    }
+    const agg = await this.prisma.billingInvoice.aggregate({
+      _sum: { totalMinor: true },
+      where: {
+        tenantId: params.tenantId,
+        deletedAt: null,
+        status: { notIn: [INVOICE_STATUS.cancelled, INVOICE_STATUS.void] },
+        createdAt: { gte: params.from, lt: params.toExclusive },
+        ...(memberFilter ? { quotation: { assignedToMembershipId: memberFilter } } : {}),
       },
     });
     return Number(agg._sum.totalMinor ?? 0);

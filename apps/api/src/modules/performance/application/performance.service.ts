@@ -10,6 +10,7 @@ import { AuthUser } from '../../../common/auth/current-user.decorator';
 import { AppException } from '../../../common/exceptions/app.exception';
 import { ErrorCodes } from '../../../common/exceptions/error-codes';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { INVOICE_STATUS } from '../../billing/domain/billing';
 import {
   PERIOD_CATALOG,
   PeriodTypeCode,
@@ -226,7 +227,8 @@ export class PerformanceService {
       orderBy: { createdAt: 'asc' },
       take: 200,
     });
-    const counts = await this.loadCounts(tenantId, range.from, range.toExclusive, bounds, periodType);
+    const basis: 'sales' | 'billing' = query.basis ?? 'sales';
+    const counts = await this.loadCounts(tenantId, range.from, range.toExclusive, bounds, periodType, basis);
     const scored = members.map((member) => {
       const created = counts.leadsCreated.get(member.id) ?? 0;
       const won = counts.leadsWon.get(member.id) ?? 0;
@@ -316,6 +318,7 @@ export class PerformanceService {
     toExclusive: Date,
     bounds: { start: string; end: string },
     periodType: PeriodTypeCode,
+    basis: 'sales' | 'billing',
   ) {
     const range = { gte: from, lt: toExclusive };
     const [
@@ -395,7 +398,8 @@ export class PerformanceService {
           tenantId,
           deletedAt: null,
           scopeType: TargetScopeType.membership,
-          metricCode: 'revenue',
+          // 'sales_achievement' = Sales Achievement Target; 'revenue' = Billing Target.
+          metricCode: basis === 'billing' ? 'revenue' : 'sales_achievement',
           periodType: periodType as PeriodType,
           periodStart: ymdToUtcDate(bounds.start),
           periodEnd: ymdToUtcDate(bounds.end),
@@ -433,7 +437,25 @@ export class PerformanceService {
     const revenue = new Map<string, number>();
     for (const row of quotationsWon) {
       bump(qWon, row.assignedToMembershipId, row._count._all);
-      bump(revenue, row.assignedToMembershipId, Number(row._sum.totalMinor ?? 0));
+    }
+    if (basis === 'billing') {
+      // Billing Report: revenue counted when the final bill is generated, not when the deal is won.
+      const billingRows = await this.prisma.billingInvoice.findMany({
+        where: {
+          tenantId,
+          deletedAt: null,
+          status: { notIn: [INVOICE_STATUS.cancelled, INVOICE_STATUS.void] },
+          createdAt: range,
+        },
+        select: { totalMinor: true, quotation: { select: { assignedToMembershipId: true } } },
+      });
+      for (const row of billingRows) {
+        bump(revenue, row.quotation?.assignedToMembershipId, Number(row.totalMinor));
+      }
+    } else {
+      for (const row of quotationsWon) {
+        bump(revenue, row.assignedToMembershipId, Number(row._sum.totalMinor ?? 0));
+      }
     }
     const qLost = new Map<string, number>();
     for (const row of quotationsLost) {

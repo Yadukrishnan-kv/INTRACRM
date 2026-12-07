@@ -5,11 +5,23 @@ import { PERIOD_TYPES } from '../../../../targets/domain/target-period';
 
 const YMD_RULE = /^\d{4}-\d{2}-\d{2}$/;
 
+const BASIS_VALUES = ['sales', 'billing'] as const;
+
 export class PerformanceBoardQuery {
   @ApiPropertyOptional({ enum: PERIOD_TYPES, default: 'monthly' })
   @IsOptional()
   @IsIn([...PERIOD_TYPES])
   periodType?: (typeof PERIOD_TYPES)[number];
+
+  @ApiPropertyOptional({
+    enum: BASIS_VALUES,
+    default: 'sales',
+    description:
+      'sales = achieved at the moment a quotation is won; billing = achieved from bills actually generated.',
+  })
+  @IsOptional()
+  @IsIn([...BASIS_VALUES])
+  basis?: (typeof BASIS_VALUES)[number];
 
   @ApiPropertyOptional()
   @IsOptional()
@@ -48,6 +60,11 @@ export class PerformanceReportQuery {
   @IsOptional()
   @IsIn([...PERIOD_TYPES])
   periodType?: (typeof PERIOD_TYPES)[number];
+
+  @ApiPropertyOptional({ enum: BASIS_VALUES, default: 'sales' })
+  @IsOptional()
+  @IsIn([...BASIS_VALUES])
+  basis?: (typeof BASIS_VALUES)[number];
 
   @ApiPropertyOptional()
   @IsOptional()

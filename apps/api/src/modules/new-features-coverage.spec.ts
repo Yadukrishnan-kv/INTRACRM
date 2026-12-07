@@ -543,8 +543,9 @@ describe('new feature services', () => {
       (prisma.target.findMany as jest.Mock).mockResolvedValue([
         { id: 'target-1', scopeId: MEMBERSHIP_A, targetValue: 100_000 },
       ]);
-      (prisma.quotation.groupBy as jest.Mock).mockResolvedValue([
-        { assignedToMembershipId: MEMBERSHIP_A, _sum: { totalMinor: 90_000 } },
+      // 'revenue' is the Billing Target, so incentive achievement comes from bills, not quotations.
+      (prisma.billingInvoice.findMany as jest.Mock).mockResolvedValue([
+        { totalMinor: 90_000, quotation: { assignedToMembershipId: MEMBERSHIP_A } },
       ]);
       (prisma.incentivePayout.findMany as jest.Mock).mockResolvedValue([]);
       (prisma.incentivePayout.findFirst as jest.Mock).mockResolvedValue(null);

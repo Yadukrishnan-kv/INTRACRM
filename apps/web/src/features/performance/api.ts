@@ -26,7 +26,9 @@ const data = <T,>(p: Promise<{ data: T }>) => p.then((r) => r.data);
 export type TargetListQuery = {
   periodType?: string;
   scopeType?: string;
+  metricCode?: string;
   hasProduct?: boolean;
+  month?: string;
   cursor?: string;
   limit?: number;
 };
@@ -34,7 +36,12 @@ export type TargetListQuery = {
 /** Analytics date-range filter: inclusive YYYY-MM-DD bounds in the tenant time zone. */
 export type AnalyticsRange = { from?: string; to?: string };
 
-export type PerformanceQuery = { periodType?: string; periodStart?: string; teamId?: string };
+export type PerformanceQuery = {
+  periodType?: string;
+  periodStart?: string;
+  teamId?: string;
+  basis?: 'sales' | 'billing';
+};
 
 export const perfApi = {
   // Dashboard

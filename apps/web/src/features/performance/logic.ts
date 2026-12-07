@@ -318,6 +318,22 @@ export function signedBalance(t: Pick<Target, 'balance' | 'remaining'>): number 
   return t.balance ?? t.remaining;
 }
 
+/** Current month as `YYYY-MM`, in the browser's local time. */
+export function currentMonth(): string {
+  return todayYmd().slice(0, 7);
+}
+
+/** The current month plus the preceding `count - 1` months, newest first, for a month-filter dropdown. */
+export function monthOptions(count = 12): Array<{ value: string; label: string }> {
+  const now = new Date();
+  return Array.from({ length: count }, (_, i) => {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    const value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    const label = d.toLocaleString('en-IN', { month: 'long', year: 'numeric' });
+    return { value, label };
+  });
+}
+
 /** List filter chip → API query, as on mobile's target list. */
 export function targetFilterQuery(
   filter: string,

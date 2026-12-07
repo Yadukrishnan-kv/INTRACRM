@@ -1566,7 +1566,7 @@ async function ensureKpis(): Promise<void> {
     { code: 'units_sold', name: 'Units sold', unit: 'count' },
     { code: 'lead_conversion', name: 'Lead conversion', unit: 'percent' },
     { code: 'follow_up_completion', name: 'Follow-up completion', unit: 'percent' },
-    { code: 'sales_achievement', name: 'Sales achievement', unit: 'percent' },
+    { code: 'sales_achievement', name: 'Sales achievement', unit: 'minor_currency' },
     { code: 'quotation_conversion', name: 'Quotation conversion', unit: 'percent' },
   ];
   for (const row of rows) {

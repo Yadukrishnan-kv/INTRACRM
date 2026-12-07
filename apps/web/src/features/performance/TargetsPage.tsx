@@ -7,9 +7,11 @@ import { useCursorList } from '../../lib/hooks';
 import { perfApi, perfKeys } from './api';
 import { Progress, StatTile } from './components';
 import {
+  currentMonth,
   forecastTitle,
   forecastTone,
   fraction,
+  monthOptions,
   pct,
   signedBalance,
   targetBps,
@@ -18,7 +20,57 @@ import {
   targetTitle,
   targetValue,
 } from './logic';
+import type { Target } from './types';
 import './performance.css';
+
+/** Company-wide target vs. actual for one metric — the headline card at the top of Targets. */
+function ReportHeadline({
+  title,
+  caption,
+  month,
+  metricCode,
+}: {
+  title: string;
+  caption: string;
+  month: string;
+  metricCode: string;
+}) {
+  const query = useQuery({
+    queryKey: ['targets', 'headline', metricCode, month],
+    queryFn: () => perfApi.targets({ metricCode, scopeType: 'tenant', month, limit: 1 }),
+  });
+  const row: Target | undefined = query.data?.data[0];
+
+  return (
+    <section className="card">
+      <div className="list-row">
+        <div>
+          <h2 className="perf-section-title">{title}</h2>
+          <p className="muted small">{caption}</p>
+        </div>
+      </div>
+      {query.isLoading ? (
+        <Spinner />
+      ) : !row ? (
+        <p className="muted small">No company target set for this metric this month.</p>
+      ) : (
+        <>
+          <div className="list-row small">
+            <span>
+              {targetValue(row, row.achievedValue)} / {targetValue(row, row.targetValue)}
+            </span>
+            <strong>{pct(targetBps(row))}</strong>
+          </div>
+          <Progress value={fraction(targetBps(row))} tone={row.onTrack ? undefined : 'warning'} />
+          <div className="list-row small">
+            <Badge value={forecastTitle(row.forecastBand)} tone={forecastTone(row.forecastBand)} />
+            <Link to={`/targets/${row.id}`}>View breakdown</Link>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
 
 const FILTERS = [
   { id: '', label: 'All' },
@@ -29,15 +81,32 @@ const FILTERS = [
   { id: 'category', label: 'Category' },
 ];
 
+const defaultMonth = currentMonth();
+const MONTH_OPTIONS = monthOptions();
+
 export function TargetsPage() {
   const { can } = useAuth();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const filter = params.get('filter') ?? '';
-  const setFilter = (id: string) => setParams(id ? { filter: id } : {}, { replace: true });
+  const month = params.get('month') ?? defaultMonth;
+  const update = (patch: Record<string, string>) =>
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        for (const [k, v] of Object.entries(patch)) {
+          if (v) next.set(k, v);
+          else next.delete(k);
+        }
+        return next;
+      },
+      { replace: true },
+    );
+  const setFilter = (id: string) => update({ filter: id || '' });
+  const setMonth = (value: string) => update({ month: value === defaultMonth ? '' : value });
 
   const progress = useQuery({ queryKey: perfKeys.targetProgress, queryFn: perfApi.targetProgress });
-  const q = targetFilterQuery(filter);
+  const q = { ...targetFilterQuery(filter), month };
   const list = useCursorList(perfKeys.targetList(q), (cursor) => perfApi.targets({ ...q, cursor }));
   const p = progress.data;
   const counts: Record<string, number | undefined> = {
@@ -66,7 +135,31 @@ export function TargetsPage() {
         }
       />
 
-      {p ? (
+      <div className="toolbar perf-toolbar">
+        <select className="input" aria-label="Month" value={month} onChange={(e) => setMonth(e.target.value)}>
+          {MONTH_OPTIONS.map((m) => (
+            <option key={m.value} value={m.value}>
+              {m.label}
+              {m.value === defaultMonth ? ' (current)' : ''}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <ReportHeadline
+        title="Sales Achievement Target"
+        caption="Counted the moment an order is confirmed (quotation won) — billing not required."
+        month={month}
+        metricCode="sales_achievement"
+      />
+      <ReportHeadline
+        title="Billing Target"
+        caption="Based on bills actually generated — used for incentive calculations. Tracked separately from Sales Achievement."
+        month={month}
+        metricCode="revenue"
+      />
+
+      {p && month === defaultMonth ? (
         <div className="perf-stats perf-stats-spaced">
           <StatTile icon="✓" tone="success" label="On track" value={p.totals.onTrack} />
           <StatTile icon="!" tone="warning" label="Behind" value={p.totals.behind} />

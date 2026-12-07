@@ -9,6 +9,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   Max,
   MaxLength,
   Min,
@@ -95,6 +96,11 @@ export class TargetListQuery extends CursorPageQueryDto {
   })
   @IsBoolean()
   current?: boolean;
+
+  @ApiPropertyOptional({ description: 'YYYY-MM — restrict to targets whose period overlaps this month.' })
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}$/, { message: 'month must be YYYY-MM' })
+  month?: string;
 }
 
 export class CreateTargetRequest {
@@ -245,7 +251,7 @@ export class SalesBoardQuery {
   @IsIn([...BOARD_SCOPES])
   scope?: (typeof BOARD_SCOPES)[number];
 
-  @ApiPropertyOptional({ default: 'revenue' })
+  @ApiPropertyOptional({ default: 'sales_achievement' })
   @IsOptional()
   @IsString()
   @MaxLength(64)
