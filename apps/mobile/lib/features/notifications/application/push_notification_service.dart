@@ -74,7 +74,11 @@ class PushNotificationService {
     FirebaseMessaging.onBackgroundMessage(handleBackgroundMessage);
     final messaging = FirebaseMessaging.instance;
     await messaging.requestPermission(alert: true, badge: true, sound: true);
-    await _registerToken(await messaging.getToken());
+    try {
+      await _registerToken(await messaging.getToken());
+    } catch (_) {
+      // No APNs token (e.g. build signed without Push entitlement); skip.
+    }
     _tokenSub = messaging.onTokenRefresh.listen(_registerToken);
     _foregroundSub = FirebaseMessaging.onMessage.listen((message) {
       _onForeground();
