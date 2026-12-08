@@ -429,6 +429,27 @@ class TargetForecast {
   }
 }
 
+/// `YYYY-MM` month values/labels for the Targets month filter, newest first.
+class TargetMonths {
+  static const _names = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December',
+  ];
+
+  static String current() => _value(DateTime.now());
+
+  static List<(String value, String label)> options({int count = 12}) {
+    final now = DateTime.now();
+    return [
+      for (var i = 0; i < count; i++) _entry(DateTime(now.year, now.month - i, 1)),
+    ];
+  }
+
+  static String _value(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}';
+
+  static (String, String) _entry(DateTime d) => (_value(d), '${_names[d.month - 1]} ${d.year}');
+}
+
 class TargetKinds {
   static const monthly = 'monthly';
   static const daily = 'daily';

@@ -62,4 +62,5 @@ class AuthUser {
   bool get canManageIncentive => can('incentive:manage');
   bool get canReadBilling => can('billing:read');
   bool get canSyncBilling => can('billing:sync');
+  bool get canRecordBillingPayment => can('billing:payment_record');
 }

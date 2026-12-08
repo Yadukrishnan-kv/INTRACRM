@@ -10,6 +10,7 @@ import { useToast } from '../../components/toast';
 import { Badge, EmptyState, ErrorState, PageHeader, Spinner } from '../../components/ui';
 import { formatDate, formatDateTime, formatMoney, humanize } from '../../lib/format';
 import { useCursorList } from '../../lib/hooks';
+import { salesApi } from '../sales/api';
 import { leadKeys, leadsApi } from './api';
 import {
   ActivityModal,
@@ -376,6 +377,7 @@ function BillingCard({ leadId }: { leadId: string }) {
   const invalidate = useLeadInvalidation();
   const billing = useQuery({ queryKey: leadKeys.sub(leadId, 'billing'), queryFn: () => leadsApi.billing(leadId) });
   const [syncing, setSyncing] = useState(false);
+  const [downloadingInvoiceId, setDownloadingInvoiceId] = useState<string | null>(null);
 
   const sync = async () => {
     setSyncing(true);
@@ -388,6 +390,17 @@ function BillingCard({ leadId }: { leadId: string }) {
       toast.error(errorMessage(e));
     } finally {
       setSyncing(false);
+    }
+  };
+
+  const downloadInvoice = async (invoiceId: string, quotationId: string, invoiceNumber: string) => {
+    setDownloadingInvoiceId(invoiceId);
+    try {
+      await salesApi.invoicePdf(quotationId, invoiceNumber);
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setDownloadingInvoiceId(null);
     }
   };
 
@@ -427,6 +440,18 @@ function BillingCard({ leadId }: { leadId: string }) {
                     {inv.dueOn ? ` · Due ${formatDate(inv.dueOn)}` : ''}
                   </span>
                   {inv.warning ? <span className="small field-error">{inv.warning}</span> : null}
+                  {inv.quotationId ? (
+                    <div className="list-row">
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        disabled={downloadingInvoiceId === inv.id}
+                        onClick={() => downloadInvoice(inv.id, inv.quotationId!, inv.invoiceNumber)}
+                      >
+                        {downloadingInvoiceId === inv.id ? 'Downloading…' : 'Convert to Invoice'}
+                      </button>
+                    </div>
+                  ) : null}
                 </li>
               ))}
             </ul>

@@ -46,6 +46,8 @@ export const salesApi = {
       },
     }),
   quotationPdf: (id: string, quotationNumber: string) => downloadFile(`/quotations/${id}/pdf`, `${quotationNumber}.pdf`),
+  invoicePdf: (quotationId: string, invoiceNumber: string) =>
+    downloadFile(`/quotations/${quotationId}/invoice-pdf`, `${invoiceNumber}.pdf`),
   quotationSettings: () => request<QuotationSettings>('/quotations/settings').then((r) => r.data),
   updateQuotationSettings: (body: Partial<QuotationSettings>) =>
     request<QuotationSettings>('/quotations/settings', { method: 'PATCH', body }).then((r) => r.data),

@@ -97,6 +97,21 @@ export class QuotationsController {
     return new StreamableFile(buffer);
   }
 
+  @Get(':quotationId/invoice-pdf')
+  @RequirePermissions(PERMISSION.billingRead)
+  async invoicePdf(
+    @CurrentUser() actor: AuthUser,
+    @Param('quotationId', ParseUUIDPipe) quotationId: string,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const { buffer, filename } = await this.quotations.invoicePdf(actor, quotationId);
+    res.set({
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `attachment; filename="${filename}"`,
+    });
+    return new StreamableFile(buffer);
+  }
+
   @Patch(':quotationId')
   @RequirePermissions(PERMISSION.quotationCreate)
   update(

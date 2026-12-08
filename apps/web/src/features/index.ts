@@ -1,3 +1,4 @@
+import { accountsModule } from './accounts';
 import { adminModule } from './admin';
 import { fieldModule } from './field';
 import { followupsModule } from './followups';
@@ -12,6 +13,7 @@ export const modules: FeatureModule[] = [
   leadsModule,
   followupsModule,
   salesModule,
+  accountsModule,
   fieldModule,
   reportsModule,
   adminModule,

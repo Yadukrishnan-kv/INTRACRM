@@ -855,6 +855,7 @@ model BillingPayment {
   currency    String    @default("INR") @db.Char(3)
   method      String?
   status      String?
+  note        String?
   paidOn      DateTime  @map("paid_on") @db.Date
   receivedAt  DateTime  @default(now()) @map("received_at") @db.Timestamptz(6)
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)

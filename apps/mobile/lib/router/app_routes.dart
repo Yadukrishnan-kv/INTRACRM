@@ -52,6 +52,9 @@ class AppRoutes {
   static const quotationEdit = '/quotations/:quotationId/edit';
   static const quotationDetail = '/quotations/:quotationId';
   static const quotationReport = '/reports/quotations';
+  static const accounts = '/accounts';
+  static const accountDetail = '/accounts/:invoiceId';
+  static const accountRecordPayment = '/accounts/:invoiceId/record-payment';
   static const targets = '/targets';
   static const targetCreate = '/targets/create';
   static const targetDetail = '/targets/:targetId';
@@ -105,6 +108,8 @@ class AppRoutes {
   static String siteVisitCreatePath({String? leadId}) =>
       leadId == null ? siteVisitCreate : '$siteVisitCreate?leadId=$leadId';
   static String quotationDetailPath(String quotationId) => '/quotations/$quotationId';
+  static String accountDetailPath(String invoiceId) => '/accounts/$invoiceId';
+  static String accountRecordPaymentPath(String invoiceId) => '/accounts/$invoiceId/record-payment';
   static String quotationCreatePath({String? leadId}) =>
       leadId == null ? quotationCreate : '$quotationCreate?leadId=$leadId';
   static String quotationEditPath(String quotationId) => '/quotations/$quotationId/edit';

@@ -19,12 +19,14 @@ class PerformanceApi {
   Future<Result<ApiSuccess<PerformanceBoard>>> leaderboard({
     String periodType = 'monthly',
     String? teamId,
+    String basis = 'sales',
   }) {
     return _client.get(
       '/performance/leaderboard',
       query: {
         'periodType': periodType,
         'teamId': ?teamId,
+        'basis': basis,
         'limit': 100,
       },
       parse: (json) => PerformanceBoard.fromJson(json! as Map<String, dynamic>),

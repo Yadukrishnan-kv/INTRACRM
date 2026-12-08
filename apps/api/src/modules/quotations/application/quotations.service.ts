@@ -69,7 +69,7 @@ import {
   UpdateQuotationSettingsRequest,
 } from '../interface/http/dto/quotation.dto';
 
-const quotationInclude = {
+export const quotationInclude = {
   assignee: { include: { user: true } },
   lead: {
     select: {
@@ -89,7 +89,7 @@ const quotationInclude = {
   },
 } satisfies Prisma.QuotationInclude;
 
-type QuotationRow = Prisma.QuotationGetPayload<{ include: typeof quotationInclude }>;
+export type QuotationRow = Prisma.QuotationGetPayload<{ include: typeof quotationInclude }>;
 
 @Injectable()
 export class QuotationsService {
@@ -527,6 +527,45 @@ export class QuotationsService {
       location: lead?.city ?? null,
     });
     return { buffer, filename: `${row.quotationNumber}-R${row.revision}.pdf` };
+  }
+
+  /** "Convert to Invoice" download — same document as the quotation PDF, headed as an invoice. */
+  async invoicePdf(actor: AuthUser, quotationId: string) {
+    const tenantId = this.requireTenant(actor);
+    const row = await this.requireQuotation(tenantId, quotationId);
+    const invoice = await this.prisma.billingInvoice.findFirst({
+      where: { tenantId, quotationId, deletedAt: null },
+      orderBy: { createdAt: 'desc' },
+    });
+    if (!invoice) {
+      throw new AppException(HttpStatus.CONFLICT, 'No invoice has been generated for this quotation yet', {
+        code: ErrorCodes.CONFLICT,
+      });
+    }
+    const tenant = await this.prisma.tenant.findUnique({
+      where: { id: tenantId },
+      select: { name: true, settings: true },
+    });
+    const lead = await this.prisma.lead.findFirst({
+      where: { id: row.leadId, tenantId },
+      select: { primaryPhone: true, city: true },
+    });
+    const view = toQuotationView(row);
+    const buffer = await buildQuotationPdf({
+      tenantName: tenant?.name ?? '',
+      settings: parseQuotationSettings(tenant?.settings),
+      quotation: {
+        ...view,
+        quotationNumber: invoice.invoiceNumber,
+        revision: 1,
+        sentAt: (invoice.issuedOn ?? row.wonAt ?? new Date()).toISOString(),
+      },
+      customerPhone: lead?.primaryPhone ?? null,
+      location: lead?.city ?? null,
+      documentLabel: 'INVOICE',
+      documentNumberLabel: 'INVOICE NO.',
+    });
+    return { buffer, filename: `${invoice.invoiceNumber}.pdf` };
   }
 
   async send(actor: AuthUser, quotationId: string, dto: SendQuotationBody) {

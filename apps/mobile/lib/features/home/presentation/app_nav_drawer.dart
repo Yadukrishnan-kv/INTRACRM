@@ -81,6 +81,11 @@ class AppNavDrawer extends ConsumerWidget {
                 Navigator.pop(context);
                 context.push(AppRoutes.quotations);
               }),
+            if (user?.canReadBilling == true)
+              _item(context, Icons.receipt_long_outlined, 'Accounts', path.startsWith(AppRoutes.accounts), () {
+                Navigator.pop(context);
+                context.push(AppRoutes.accounts);
+              }),
             if (user?.canReadWarranty == true)
               _item(context, Icons.verified_outlined, AppStrings.warranties, path.startsWith(AppRoutes.warranties), () {
                 Navigator.pop(context);

@@ -1,9 +1,11 @@
-import { Controller, Get, Param, ParseUUIDPipe, Post } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query, Res, StreamableFile } from '@nestjs/common';
+import type { Response } from 'express';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AuthUser, CurrentUser } from '../../../../common/auth/current-user.decorator';
 import { RequirePermissions } from '../../../../common/auth/require-permissions.decorator';
 import { PERMISSION } from '../../../identity/domain/system-roles';
 import { BillingService } from '../../application/billing.service';
+import { InvoiceListQuery, RecordPaymentRequest } from './dto/billing.dto';
 
 @ApiTags('billing')
 @ApiBearerAuth()
@@ -45,5 +47,42 @@ export class BillingController {
     @Param('invoiceId', ParseUUIDPipe) invoiceId: string,
   ) {
     return this.billing.refreshPayment(actor, invoiceId);
+  }
+
+  @Get('billing/invoices')
+  @RequirePermissions(PERMISSION.billingRead)
+  listAccounts(@CurrentUser() actor: AuthUser, @Query() query: InvoiceListQuery) {
+    return this.billing.listAccounts(actor, query);
+  }
+
+  @Get('billing/invoices/:invoiceId')
+  @RequirePermissions(PERMISSION.billingRead)
+  accountDetail(@CurrentUser() actor: AuthUser, @Param('invoiceId', ParseUUIDPipe) invoiceId: string) {
+    return this.billing.accountDetail(actor, invoiceId);
+  }
+
+  @Post('billing/invoices/:invoiceId/payments')
+  @RequirePermissions(PERMISSION.billingPaymentRecord)
+  recordPayment(
+    @CurrentUser() actor: AuthUser,
+    @Param('invoiceId', ParseUUIDPipe) invoiceId: string,
+    @Body() dto: RecordPaymentRequest,
+  ) {
+    return this.billing.recordPayment(actor, invoiceId, dto);
+  }
+
+  @Get('billing/payments/:paymentId/receipt-pdf')
+  @RequirePermissions(PERMISSION.billingRead)
+  async receiptPdf(
+    @CurrentUser() actor: AuthUser,
+    @Param('paymentId', ParseUUIDPipe) paymentId: string,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const { buffer, filename } = await this.billing.receiptPdf(actor, paymentId);
+    res.set({
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `attachment; filename="${filename}"`,
+    });
+    return new StreamableFile(buffer);
   }
 }

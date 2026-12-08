@@ -2,6 +2,9 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../features/accounts/presentation/account_detail_page.dart';
+import '../features/accounts/presentation/accounts_list_page.dart';
+import '../features/accounts/presentation/record_payment_form_page.dart';
 import '../features/analytics/presentation/analytics_detail_page.dart';
 import '../features/analytics/presentation/analytics_page.dart';
 import '../features/analytics/presentation/funnel_report_page.dart';
@@ -368,6 +371,26 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.quotationReport,
         builder: (context, state) => const QuotationReportPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.accounts,
+        builder: (context, state) => const AccountsListPage(),
+        routes: [
+          GoRoute(
+            path: ':invoiceId',
+            builder: (context, state) {
+              return AccountDetailPage(invoiceId: state.pathParameters['invoiceId']!);
+            },
+            routes: [
+              GoRoute(
+                path: 'record-payment',
+                builder: (context, state) {
+                  return RecordPaymentFormPage(invoiceId: state.pathParameters['invoiceId']!);
+                },
+              ),
+            ],
+          ),
+        ],
       ),
       GoRoute(
         path: AppRoutes.targets,

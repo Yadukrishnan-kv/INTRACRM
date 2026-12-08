@@ -53,6 +53,10 @@ final routePermissions = <RoutePermission>[
   RoutePermission(AppRoutes.targets, (u) => u.canReadTarget),
   RoutePermission(AppRoutes.quotationCreate, (u) => u.canCreateQuotation),
   RoutePermission(AppRoutes.quotations, (u) => u.canReadQuotation),
+  // Record-payment is gated separately, inline in RecordPaymentFormPage, since
+  // this list can only prefix-match static segments — not the dynamic
+  // `:invoiceId` that sits before it in the path.
+  RoutePermission(AppRoutes.accounts, (u) => u.canReadBilling),
   RoutePermission(AppRoutes.warranties, (u) => u.canReadWarranty),
   RoutePermission(AppRoutes.siteVisitCreate, (u) => u.canCreateSiteVisit),
   RoutePermission(AppRoutes.siteVisits, (u) => u.canReadSiteVisit),

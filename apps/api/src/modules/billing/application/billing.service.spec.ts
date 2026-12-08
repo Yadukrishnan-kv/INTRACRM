@@ -228,12 +228,14 @@ describe('BillingService', () => {
     applyInbound: jest.fn(),
   };
   const logger = { warn: jest.fn() };
+  const receipts = { build: jest.fn() };
   const service = new BillingService(
     prisma as never,
     gateway as unknown as BillingGateway,
     customers as never,
     invoices as never,
     payments as never,
+    receipts as never,
     logger as unknown as PinoLogger,
   );
 

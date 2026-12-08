@@ -9,6 +9,20 @@ export type QuotationPdfInput = {
   quotation: QuotationView;
   customerPhone: string | null;
   location: string | null;
+  /** Header title, e.g. 'QUOTATION' (default) or 'INVOICE'. */
+  documentLabel?: string;
+  /** Label for the quotation/invoice-number row, e.g. 'QUOTATION NO.' (default) or 'INVOICE NO.'. */
+  documentNumberLabel?: string;
+  /** Appends a payment-received block for receipt PDFs. */
+  paymentSummary?: {
+    invoiceNumber: string;
+    amountPaidMinor: number;
+    paidOn: string;
+    method: string | null;
+    note: string | null;
+    totalMinor: number;
+    balanceMinor: number;
+  };
 };
 
 const TEAL = '#12b0a0';
@@ -90,7 +104,7 @@ export async function buildQuotationPdf(input: QuotationPdfInput): Promise<Buffe
     } else {
       text(company, X + 5, y + 24, 300, { size: 20, bold: true, color: BLUE });
     }
-    text('QUOTATION', X + W - 220, y + 26, 215, { size: 13, bold: true, color: TEAL, align: 'right' });
+    text(input.documentLabel ?? 'QUOTATION', X + W - 220, y + 26, 215, { size: 13, bold: true, color: TEAL, align: 'right' });
     y += 70;
 
     // Customer / quotation details
@@ -98,7 +112,7 @@ export async function buildQuotationPdf(input: QuotationPdfInput): Promise<Buffe
     const rightX = X + 330;
     const rightLabelW = 110;
     const rows: Array<[string, string, string, string]> = [
-      ['CUSTOMER NAME:', q.customerName ?? '', 'QUOTATION NO.', q.quotationNumber + (q.revision > 1 ? ` (R${q.revision})` : '')],
+      ['CUSTOMER NAME:', q.customerName ?? '', input.documentNumberLabel ?? 'QUOTATION NO.', q.quotationNumber + (q.revision > 1 ? ` (R${q.revision})` : '')],
       ['PHONE:', input.customerPhone ?? '', 'DATE', pdfDate(q.sentAt)],
       ['LOCATION:', input.location ?? '', 'STAFF NAME', q.assigneeName ?? ''],
     ];
@@ -250,6 +264,38 @@ export async function buildQuotationPdf(input: QuotationPdfInput): Promise<Buffe
     cell(rightX2, ry, rightW, remain, BLUE);
     text(pdfAmount(q.totalMinor, true), rightX2, ry + remain / 2 - 7, rightW, { bold: true, color: '#ffffff', align: 'center', size: 14 });
     y += boxH;
+
+    // Payment received (receipt PDFs only)
+    if (input.paymentSummary) {
+      const ps = input.paymentSummary;
+      ensure(90);
+      cell(X, y, W, 18, TEAL);
+      text('PAYMENT RECEIVED', X, y + 4.5, W, { bold: true, color: '#ffffff', align: 'center', size: 9 });
+      y += 18;
+      const half = W / 2;
+      const paySummaryRow = (l1: string, v1: string, l2: string, v2: string) => {
+        cell(X, y, half, 18);
+        text(`${l1}: ${v1}`, X, y + 5, half);
+        cell(X + half, y, half, 18);
+        text(`${l2}: ${v2}`, X + half, y + 5, half);
+        y += 18;
+      };
+      const methodLabel = ps.method ? ps.method.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()) : '—';
+      paySummaryRow('INVOICE NO', ps.invoiceNumber, 'PAID ON', pdfDate(ps.paidOn));
+      paySummaryRow('AMOUNT PAID', pdfAmount(ps.amountPaidMinor, true), 'METHOD', methodLabel);
+      paySummaryRow(
+        'TOTAL INVOICE',
+        pdfAmount(ps.totalMinor, true),
+        'BALANCE DUE',
+        ps.balanceMinor > 0 ? pdfAmount(ps.balanceMinor, true) : 'Paid in full',
+      );
+      if (ps.note) {
+        ensure(18);
+        cell(X, y, W, 18);
+        text(`NOTE: ${ps.note}`, X, y + 5, W);
+        y += 18;
+      }
+    }
 
     // Specifications
     if (q.specs.length) {

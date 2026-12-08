@@ -76,6 +76,27 @@ class PerformanceListPage extends ConsumerWidget {
               ],
             ),
           ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: Row(
+              children: [
+                _basisTab(context, ref, filter, 'Sales achievement', 'sales'),
+                _basisTab(context, ref, filter, 'Billing report', 'billing'),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                filter.basis == 'billing'
+                    ? 'Billing report — revenue counted when the final bill is generated.'
+                    : 'Sales achievement — revenue counted when the quotation is won.',
+                style: TextStyle(color: context.palette.muted, fontSize: 12),
+              ),
+            ),
+          ),
           if (teams.isNotEmpty)
             SizedBox(
               height: 44,
@@ -130,7 +151,7 @@ class PerformanceListPage extends ConsumerWidget {
                                 children: [
                                   Expanded(flex: 3, child: Text('Staff', style: TextStyle(color: context.palette.muted, fontWeight: FontWeight.w700, fontSize: 12))),
                                   Expanded(child: Text('Target', textAlign: TextAlign.right, style: TextStyle(color: context.palette.muted, fontWeight: FontWeight.w700, fontSize: 12))),
-                                  Expanded(child: Text('Ach.', textAlign: TextAlign.right, style: TextStyle(color: context.palette.muted, fontWeight: FontWeight.w700, fontSize: 12))),
+                                  Expanded(child: Text(filter.basis == 'billing' ? 'Billed' : 'Ach.', textAlign: TextAlign.right, style: TextStyle(color: context.palette.muted, fontWeight: FontWeight.w700, fontSize: 12))),
                                   SizedBox(width: 52, child: Text('%', textAlign: TextAlign.right, style: TextStyle(color: context.palette.muted, fontWeight: FontWeight.w700, fontSize: 12))),
                                 ],
                               ),
@@ -239,6 +260,25 @@ class PerformanceListPage extends ConsumerWidget {
     );
   }
 
+  Widget _basisTab(BuildContext context, WidgetRef ref, PerformanceFilter filter, String label, String value) {
+    final selected = filter.basis == value;
+    return Expanded(
+      child: Padding(
+        padding: const EdgeInsets.only(right: 8),
+        child: ChoiceChip(
+          selected: selected,
+          label: Center(child: Text(label)),
+          selectedColor: context.palette.tealSoft,
+          labelStyle: TextStyle(
+            color: selected ? AppColors.teal : context.palette.muted,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+          ),
+          onSelected: (_) => _apply(ref, filter, basis: value),
+        ),
+      ),
+    );
+  }
+
   void _apply(
     WidgetRef ref,
     PerformanceFilter current, {
@@ -246,12 +286,14 @@ class PerformanceListPage extends ConsumerWidget {
     String? teamId,
     bool clearTeam = false,
     String? board,
+    String? basis,
   }) {
     ref.read(performanceBoardProvider.notifier).apply(
       PerformanceFilter(
         periodType: periodType ?? current.periodType,
         teamId: clearTeam ? null : teamId ?? current.teamId,
         board: board ?? current.board,
+        basis: basis ?? current.basis,
       ),
     );
   }

@@ -17,6 +17,8 @@ import '../../../design_system/tokens/app_spacing.dart';
 import '../../../features/auth/application/auth_controller.dart';
 import '../../../l10n/app_strings.dart';
 import '../../../router/app_routes.dart';
+import '../../billing/application/billing_providers.dart';
+import '../../billing/domain/billing_models.dart';
 import '../../pipeline/application/pipeline_providers.dart';
 import '../../pipeline/domain/pipeline_models.dart';
 import '../../pipeline/presentation/mark_lost_dialog.dart';
@@ -35,6 +37,7 @@ class QuotationDetailPage extends ConsumerStatefulWidget {
 class _QuotationDetailPageState extends ConsumerState<QuotationDetailPage> {
   Quotation? _item;
   Failure? _failure;
+  BillingInvoice? _invoice;
   var _loading = true;
   var _busy = false;
 
@@ -53,8 +56,36 @@ class _QuotationDetailPageState extends ConsumerState<QuotationDetailPage> {
     if (!mounted) {
       return;
     }
+    Quotation? item;
+    switch (result) {
+      case Success(:final value):
+        item = value.data;
+      case Err():
+        break;
+    }
+    BillingInvoice? invoice;
+    if (item != null && item.status == QuotationStatuses.won) {
+      final billing = unwrapBilling<BillingSnapshot>(
+        await ref.read(billingApiProvider).snapshot(item.leadId),
+      );
+      switch (billing) {
+        case Success(:final value):
+          for (final row in value.invoices) {
+            if (row.quotationId == item.id) {
+              invoice = row;
+              break;
+            }
+          }
+        case Err():
+          break;
+      }
+    }
+    if (!mounted) {
+      return;
+    }
     setState(() {
       _loading = false;
+      _invoice = invoice;
       if (result is Success) {
         _item = result.value.data;
       } else if (result is Err) {
@@ -188,6 +219,34 @@ class _QuotationDetailPageState extends ConsumerState<QuotationDetailPage> {
         ShareParams(
           files: [XFile(file.path, mimeType: 'application/pdf')],
           text: 'Quotation ${item.quotationNumber}: ${item.totalLabel}',
+        ),
+      );
+    }
+  }
+
+  Future<void> _shareInvoicePdf() async {
+    final item = _item;
+    if (item == null || item.status != QuotationStatuses.won) {
+      return;
+    }
+    setState(() => _busy = true);
+    final result = await ref.read(quotationApiProvider).invoicePdf(item.id);
+    if (!mounted) {
+      return;
+    }
+    setState(() => _busy = false);
+    if (result is Err) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(result.failure.message)));
+      return;
+    }
+    if (result is Success<List<int>>) {
+      final dir = await getTemporaryDirectory();
+      final file = File('${dir.path}/${item.quotationNumber}-invoice.pdf');
+      await file.writeAsBytes(result.value, flush: true);
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(file.path, mimeType: 'application/pdf')],
+          text: 'Invoice for ${item.quotationNumber}: ${item.totalLabel}',
         ),
       );
     }
@@ -524,6 +583,20 @@ class _QuotationDetailPageState extends ConsumerState<QuotationDetailPage> {
               )
             else
               const SizedBox(height: AppSpacing.sm),
+          ],
+          if (!_busy && item.status == QuotationStatuses.won && user?.canReadBilling == true) ...[
+            AppButton(label: 'Convert to Invoice', onPressed: _shareInvoicePdf),
+            const SizedBox(height: AppSpacing.sm),
+          ],
+          if (!_busy && user?.canRecordBillingPayment == true && _invoice != null && _invoice!.balanceMinor > 0) ...[
+            AppButton(
+              label: 'Record payment',
+              onPressed: () async {
+                await context.push(AppRoutes.accountRecordPaymentPath(_invoice!.id));
+                await _reload();
+              },
+            ),
+            const SizedBox(height: AppSpacing.sm),
           ],
           if (!_busy &&
               (item.isOpen || (item.status == QuotationStatuses.won && user?.canManageWonQuotation == true)) &&

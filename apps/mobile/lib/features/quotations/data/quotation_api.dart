@@ -118,6 +118,8 @@ class QuotationApi {
 
   Future<Result<List<int>>> pdf(String id) => _client.getBytes('/quotations/$id/pdf');
 
+  Future<Result<List<int>>> invoicePdf(String id) => _client.getBytes('/quotations/$id/invoice-pdf');
+
   Future<Result<ApiSuccess<bool>>> remove(String id) {
     return _client.delete(
       '/quotations/$id',

@@ -38,9 +38,14 @@ final targetListProvider = AsyncNotifierProvider<TargetListController, Result<Ta
 
 class TargetListController extends AsyncNotifier<Result<TargetPage>> {
   TargetListFilter _filter = const TargetListFilter();
+  // Orthogonal to _filter (which switches "what kind of target"): this picks
+  // "which month", same way the web's month dropdown works independently of
+  // its filter chips. Null means "current month", the API's own default.
+  String? _month;
   var _loadingMore = false;
 
   TargetListFilter get filter => _filter;
+  String? get month => _month;
 
   @override
   Future<Result<TargetPage>> build() {
@@ -49,6 +54,12 @@ class TargetListController extends AsyncNotifier<Result<TargetPage>> {
 
   Future<void> apply(TargetListFilter filter) async {
     _filter = filter;
+    state = const AsyncLoading();
+    state = AsyncData(await _load());
+  }
+
+  Future<void> setMonth(String? month) async {
+    _month = month;
     state = const AsyncLoading();
     state = AsyncData(await _load());
   }
@@ -89,6 +100,7 @@ class TargetListController extends AsyncNotifier<Result<TargetPage>> {
       scopeType: _filter.scopeType,
       hasProduct: _filter.hasProduct ? true : null,
       hasCategory: _filter.hasCategory ? true : null,
+      month: _month,
     );
     return switch (result) {
       Success(:final value) => Success(

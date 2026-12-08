@@ -18,11 +18,18 @@ final performanceCatalogProvider = FutureProvider<Result<PerformanceCatalog>>((r
 });
 
 class PerformanceFilter {
-  const PerformanceFilter({this.periodType = 'monthly', this.teamId, this.board = PerformanceBoards.overall});
+  const PerformanceFilter({
+    this.periodType = 'monthly',
+    this.teamId,
+    this.board = PerformanceBoards.overall,
+    this.basis = 'sales',
+  });
 
   final String periodType;
   final String? teamId;
   final String board;
+  /// 'sales' = achieved at the moment a quotation is won; 'billing' = achieved from bills actually generated.
+  final String basis;
 }
 
 final performanceBoardProvider =
@@ -55,6 +62,7 @@ class PerformanceBoardController extends AsyncNotifier<Result<PerformanceBoard>>
     final result = await ref.read(performanceApiProvider).leaderboard(
       periodType: _filter.periodType,
       teamId: _filter.teamId,
+      basis: _filter.basis,
     );
     return switch (result) {
       Success(:final value) => Success(value.data),

@@ -4,6 +4,7 @@ import { BillingGateway } from './application/billing.gateway';
 import { BillingService } from './application/billing.service';
 import { CustomerSyncService } from './application/customer-sync.service';
 import { InvoiceSyncService } from './application/invoice-sync.service';
+import { PaymentReceiptPdfService } from './application/payment-receipt-pdf.service';
 import { PaymentStatusService } from './application/payment-status.service';
 import { BillingController } from './interface/http/billing.controller';
 import { BillingWebhookController } from './interface/http/billing-webhook.controller';
@@ -16,6 +17,7 @@ import { BillingWebhookController } from './interface/http/billing-webhook.contr
     CustomerSyncService,
     InvoiceSyncService,
     PaymentStatusService,
+    PaymentReceiptPdfService,
     BillingService,
   ],
   exports: [BillingService],

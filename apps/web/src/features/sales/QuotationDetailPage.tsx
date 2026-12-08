@@ -12,6 +12,7 @@ import { useToast } from '../../components/toast';
 import { useApiMutation } from '../../lib/hooks';
 import { leadKeys, leadsApi } from '../leads/api';
 import { StageChangeModal, useLeadInvalidation, type StageMoveRequest } from '../leads/LeadWidgets';
+import { RecordPaymentModal } from '../accounts/RecordPaymentModal';
 import { salesApi } from './api';
 import { salesKeys } from './keys';
 import {
@@ -116,6 +117,28 @@ function QuotationDetail({ q }: { q: Quotation }) {
   const canIssueWarranty = can(P.warrantyCreate) && (q.status === 'approved' || q.status === 'won');
   const canDownloadPdf = canDownloadQuotationPdf(q);
   const pdfTitle = canDownloadPdf ? undefined : 'Available while the quotation is in draft, or once it is approved';
+  const canDownloadInvoice = q.status === 'won' && can(P.billingRead);
+  const [invoiceDownloading, setInvoiceDownloading] = useState(false);
+  const downloadInvoice = async () => {
+    setInvoiceDownloading(true);
+    try {
+      await salesApi.invoicePdf(q.id, q.quotationNumber);
+    } finally {
+      setInvoiceDownloading(false);
+    }
+  };
+
+  // "Record payment" is only offered once the quotation has gone approved → won
+  // (the invoice is auto-generated at that point) and there's still a balance due.
+  const canSeePayments = q.status === 'won' && can(P.billingPaymentRecord);
+  const billing = useQuery({
+    queryKey: leadKeys.sub(q.leadId, 'billing'),
+    queryFn: () => leadsApi.billing(q.leadId),
+    enabled: canSeePayments,
+  });
+  const invoice = billing.data?.invoices.find((inv) => inv.quotationId === q.id) ?? null;
+  const canRecordPayment = canSeePayments && !!invoice && invoice.balanceMinor > 0;
+  const [paymentModalOpen, setPaymentModalOpen] = useState(false);
   const busy = send.isPending || followUp.isPending || status.isPending || remove.isPending || deleteLine.isPending;
   const currentIndex = QUOTATION_STATUSES.indexOf(q.status as (typeof QUOTATION_STATUSES)[number]);
 
@@ -156,6 +179,16 @@ function QuotationDetail({ q }: { q: Quotation }) {
             >
               Share on WhatsApp
             </button>
+            {canDownloadInvoice ? (
+              <button type="button" className="btn btn-ghost" disabled={invoiceDownloading} onClick={() => void downloadInvoice()}>
+                {invoiceDownloading ? 'Downloading…' : 'Convert to Invoice'}
+              </button>
+            ) : null}
+            {canRecordPayment ? (
+              <button type="button" className="btn btn-primary" onClick={() => setPaymentModalOpen(true)}>
+                Record payment
+              </button>
+            ) : null}
             {canRevise ? (
               <Link className="btn btn-ghost" to={`/quotations/${q.id}/edit`}>
                 Revise quotation
@@ -553,6 +586,15 @@ function QuotationDetail({ q }: { q: Quotation }) {
         onClose={close}
         onConfirm={() => dialog?.kind === 'deleteLine' && deleteLine.mutate(dialog.line)}
       />
+      {paymentModalOpen && invoice ? (
+        <RecordPaymentModal
+          invoiceId={invoice.id}
+          balanceMinor={invoice.balanceMinor}
+          currency={invoice.currency}
+          onClose={() => setPaymentModalOpen(false)}
+          extraInvalidateKeys={[leadKeys.sub(q.leadId, 'billing')]}
+        />
+      ) : null}
     </>
   );
 }

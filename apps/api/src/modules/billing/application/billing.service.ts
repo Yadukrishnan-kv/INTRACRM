@@ -1,9 +1,12 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { AuthUser } from '../../../common/auth/current-user.decorator';
 import { AppException } from '../../../common/exceptions/app.exception';
 import { ErrorCodes } from '../../../common/exceptions/error-codes';
 import { PinoLogger } from '../../../common/logging/pino-logger';
+import { buildPageMeta, decodeCursor, DEFAULT_PAGE_LIMIT, encodeCursor } from '../../../common/pagination/cursor-page';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { InvoiceListQuery, RecordPaymentRequest } from '../interface/http/dto/billing.dto';
 import {
   BILLING_WEBHOOK_EVENT,
   BillingWebhookEvent,
@@ -13,7 +16,21 @@ import {
 import { BillingGateway } from './billing.gateway';
 import { CustomerSyncService } from './customer-sync.service';
 import { InvoiceSyncService } from './invoice-sync.service';
+import { PaymentReceiptPdfService } from './payment-receipt-pdf.service';
 import { PaymentStatusService } from './payment-status.service';
+
+const accountListInclude = {
+  quotation: {
+    select: {
+      quotationNumber: true,
+      wonAt: true,
+      lead: { select: { customerName: true } },
+      assignee: { select: { user: { select: { fullName: true } } } },
+    },
+  },
+} satisfies Prisma.BillingInvoiceInclude;
+
+type AccountListRow = Prisma.BillingInvoiceGetPayload<{ include: typeof accountListInclude }>;
 
 @Injectable()
 export class BillingService {
@@ -23,6 +40,7 @@ export class BillingService {
     private readonly customers: CustomerSyncService,
     private readonly invoices: InvoiceSyncService,
     private readonly payments: PaymentStatusService,
+    private readonly receipts: PaymentReceiptPdfService,
     private readonly logger: PinoLogger,
   ) {}
 
@@ -68,6 +86,119 @@ export class BillingService {
 
   refreshPayment(actor: AuthUser, invoiceId: string) {
     return this.payments.refreshInvoice(actor, invoiceId);
+  }
+
+  /** The Accounts list: every won quotation that has an invoice, tenant-wide. */
+  async listAccounts(actor: AuthUser, query: InvoiceListQuery) {
+    const tenantId = this.requireTenant(actor);
+    const limit = query.limit ?? DEFAULT_PAGE_LIMIT;
+    const where: Prisma.BillingInvoiceWhereInput = { tenantId, deletedAt: null };
+    if (query.paymentStatus) {
+      where.paymentStatus = query.paymentStatus;
+    }
+    if (query.cursor) {
+      try {
+        const cursor = decodeCursor(query.cursor);
+        const createdAt = cursor.createdAt;
+        const id = cursor.id;
+        if (!createdAt || !id) {
+          throw new Error('Invalid cursor');
+        }
+        where.AND = [
+          {
+            OR: [
+              { createdAt: { lt: new Date(createdAt) } },
+              { createdAt: new Date(createdAt), id: { lt: id } },
+            ],
+          },
+        ];
+      } catch {
+        throw new AppException(HttpStatus.BAD_REQUEST, 'Invalid cursor', { code: ErrorCodes.BAD_REQUEST });
+      }
+    }
+    const rows = await this.prisma.billingInvoice.findMany({
+      where,
+      include: accountListInclude,
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: limit + 1,
+    });
+    const hasMore = rows.length > limit;
+    const pageRows = hasMore ? rows.slice(0, limit) : rows;
+    const last = pageRows[pageRows.length - 1];
+    return {
+      data: pageRows.map((row) => this.toAccountRow(row)),
+      page: buildPageMeta({
+        limit,
+        hasMore,
+        nextCursor: hasMore && last ? encodeCursor({ createdAt: last.createdAt.toISOString(), id: last.id }) : null,
+      }),
+    };
+  }
+
+  async accountDetail(actor: AuthUser, invoiceId: string) {
+    const tenantId = this.requireTenant(actor);
+    const invoice = await this.prisma.billingInvoice.findFirst({
+      where: { id: invoiceId, tenantId, deletedAt: null },
+      include: {
+        payments: { where: { deletedAt: null }, orderBy: { paidOn: 'desc' } },
+        quotation: {
+          select: {
+            quotationNumber: true,
+            totalMinor: true,
+            wonAt: true,
+            lead: { select: { customerName: true } },
+            assignee: { select: { user: { select: { fullName: true } } } },
+          },
+        },
+      },
+    });
+    if (!invoice) {
+      throw new AppException(HttpStatus.NOT_FOUND, 'Invoice not found', { code: ErrorCodes.NOT_FOUND });
+    }
+    return {
+      invoice: this.invoices.toView(invoice),
+      quotation: invoice.quotation
+        ? {
+            quotationNumber: invoice.quotation.quotationNumber,
+            customerName: invoice.quotation.lead?.customerName ?? null,
+            assigneeName: invoice.quotation.assignee?.user.fullName ?? null,
+            wonAt: invoice.quotation.wonAt?.toISOString() ?? null,
+          }
+        : null,
+      payments: invoice.payments.map((payment) => this.payments.toPaymentView(payment)),
+    };
+  }
+
+  async recordPayment(actor: AuthUser, invoiceId: string, dto: RecordPaymentRequest) {
+    const result = await this.payments.recordManual(actor, invoiceId, {
+      amountMinor: dto.amountMinor,
+      method: dto.method ?? null,
+      paidOn: dto.paidOn,
+      note: dto.note ?? null,
+    });
+    return result;
+  }
+
+  receiptPdf(actor: AuthUser, paymentId: string) {
+    return this.receipts.build(actor, paymentId);
+  }
+
+  private toAccountRow(row: AccountListRow) {
+    return {
+      id: row.id,
+      quotationId: row.quotationId,
+      quotationNumber: row.quotation?.quotationNumber ?? null,
+      customerName: row.quotation?.lead?.customerName ?? null,
+      assigneeName: row.quotation?.assignee?.user.fullName ?? null,
+      invoiceNumber: row.invoiceNumber,
+      status: row.status,
+      paymentStatus: row.paymentStatus,
+      currency: row.currency,
+      totalMinor: Number(row.totalMinor),
+      balanceMinor: Number(row.balanceMinor),
+      wonAt: row.quotation?.wonAt?.toISOString() ?? null,
+      issuedOn: row.issuedOn?.toISOString().slice(0, 10) ?? null,
+    };
   }
 
   async syncWonQuotation(actor: AuthUser, quotationId: string) {

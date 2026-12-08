@@ -10,6 +10,7 @@ import {
   BILLING_DIRECTION,
   BILLING_RESOURCE,
   derivePaymentStatus,
+  INVOICE_STATUS,
   PAYMENT_STATUS,
   PaymentDraft,
   SYNC_STATUS,
@@ -74,6 +75,57 @@ export class PaymentStatusService {
     });
   }
 
+  /**
+   * Manual payment entry for tenants with no external billing gateway: the invoice's
+   * balance can only ever change through here or `applyInbound` (webhook-driven), since
+   * `refreshInvoice` has nothing to pull from in manual mode.
+   */
+  async recordManual(
+    actor: AuthUser,
+    invoiceId: string,
+    input: { amountMinor: number; method: string | null; paidOn: string; note: string | null },
+  ) {
+    const tenantId = this.requireTenant(actor);
+    const invoice = await this.prisma.billingInvoice.findFirst({
+      where: { id: invoiceId, tenantId, deletedAt: null },
+    });
+    if (!invoice) {
+      throw new AppException(HttpStatus.NOT_FOUND, 'Invoice not found', { code: ErrorCodes.NOT_FOUND });
+    }
+    if (invoice.status === INVOICE_STATUS.cancelled || invoice.status === INVOICE_STATUS.void) {
+      throw new AppException(HttpStatus.CONFLICT, 'This invoice has been cancelled', { code: ErrorCodes.CONFLICT });
+    }
+    if (input.amountMinor <= 0) {
+      throw new AppException(HttpStatus.BAD_REQUEST, 'Amount must be greater than zero', {
+        code: ErrorCodes.BAD_REQUEST,
+      });
+    }
+    if (input.amountMinor > Number(invoice.balanceMinor)) {
+      throw new AppException(HttpStatus.CONFLICT, 'Amount exceeds the outstanding balance', {
+        code: ErrorCodes.CONFLICT,
+      });
+    }
+    const paymentCount = await this.prisma.billingPayment.count({ where: { invoiceId, deletedAt: null } });
+    const receiptNumber = `${invoice.invoiceNumber}-P${String(paymentCount + 1).padStart(2, '0')}`;
+    const payment = await this.recordPayment(actor, invoice.id, {
+      invoiceExternalId: invoice.externalId,
+      paymentExternalId: receiptNumber,
+      amountMinor: input.amountMinor,
+      currency: invoice.currency,
+      paidOn: input.paidOn,
+      method: input.method,
+      status: PAYMENT_STATUS.paid,
+      note: input.note,
+    });
+    const paid = await this.paidTotal(invoice.id);
+    const invoiceView = await this.recalculate(actor, invoice.id, {
+      invoiceStatus: invoice.status,
+      totalMinor: Number(invoice.totalMinor),
+      balanceMinor: applyPaymentBalance(Number(invoice.totalMinor), paid),
+    });
+    return { invoice: invoiceView, payment: this.toPaymentView(payment) };
+  }
+
   async applyInbound(actor: AuthUser, draft: PaymentDraft) {
     const tenantId = this.requireTenant(actor);
     const invoice = await this.prisma.billingInvoice.findFirst({
@@ -102,6 +154,7 @@ export class PaymentStatusService {
     currency: string;
     method: string | null;
     status: string | null;
+    note?: string | null;
     paidOn: Date;
     receivedAt: Date;
   }) {
@@ -114,6 +167,7 @@ export class PaymentStatusService {
       currency: row.currency,
       method: row.method,
       status: row.status,
+      note: row.note ?? null,
       paidOn: row.paidOn.toISOString().slice(0, 10),
       receivedAt: row.receivedAt.toISOString(),
     };
@@ -148,6 +202,7 @@ export class PaymentStatusService {
         currency: draft.currency,
         method: draft.method,
         status: draft.status,
+        note: draft.note ?? null,
         paidOn: new Date(`${draft.paidOn}T00:00:00.000Z`),
         createdBy: actor.membershipId ? actor.userId : null,
         updatedBy: actor.membershipId ? actor.userId : null,

@@ -58,12 +58,14 @@ class BillingInvoice {
     required this.currency,
     required this.totalMinor,
     required this.balanceMinor,
+    this.quotationId,
     this.dueOn,
     this.warning,
     this.payments = const [],
   });
 
   final String id;
+  final String? quotationId;
   final String invoiceNumber;
   final String paymentStatus;
   final String currency;
@@ -86,6 +88,7 @@ class BillingInvoice {
     final payments = json['payments'];
     return BillingInvoice(
       id: json['id'] as String,
+      quotationId: json['quotationId'] as String?,
       invoiceNumber: json['invoiceNumber'] as String? ?? '',
       paymentStatus: json['paymentStatus'] as String? ?? 'unpaid',
       currency: json['currency'] as String? ?? 'INR',

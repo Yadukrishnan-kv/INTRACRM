@@ -3,14 +3,49 @@ import {
   IsIn,
   IsInt,
   IsOptional,
+  IsPositive,
   IsString,
   IsUUID,
+  Matches,
   MaxLength,
   Min,
   ValidateNested,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { CursorPageQueryDto } from '../../../../../common/pagination/cursor-page';
 import { BILLING_WEBHOOK_EVENTS } from '../../../domain/billing';
+
+export const PAYMENT_METHODS = ['cash', 'bank_transfer', 'upi', 'cheque', 'card', 'other'] as const;
+
+export class RecordPaymentRequest {
+  @ApiProperty({ description: 'Amount paid, in minor currency units (paise)' })
+  @Type(() => Number)
+  @IsInt()
+  @IsPositive()
+  amountMinor!: number;
+
+  @ApiPropertyOptional({ enum: PAYMENT_METHODS })
+  @IsOptional()
+  @IsIn(PAYMENT_METHODS)
+  method?: string;
+
+  @ApiProperty({ description: 'YYYY-MM-DD' })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'paidOn must be YYYY-MM-DD' })
+  paidOn!: string;
+
+  @ApiPropertyOptional({ description: 'Reference such as a cheque number or UPI transaction ID' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  note?: string;
+}
+
+export class InvoiceListQuery extends CursorPageQueryDto {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  paymentStatus?: string;
+}
 
 export class BillingWebhookCustomer {
   @ApiProperty()

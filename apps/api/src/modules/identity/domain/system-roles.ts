@@ -55,6 +55,7 @@ export const PERMISSION = {
   incentiveManage: 'incentive:manage',
   billingRead: 'billing:read',
   billingSync: 'billing:sync',
+  billingPaymentRecord: 'billing:payment_record',
   auditRead: 'audit:read',
 } as const;
 

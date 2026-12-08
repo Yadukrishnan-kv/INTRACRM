@@ -56,14 +56,20 @@ export class ResponseInterceptor implements NestInterceptor {
       this.isPublicWarrantyPage(url) ||
       this.isReportExport(url) ||
       this.isQuotationPdf(url) ||
+      this.isReceiptPdf(url) ||
       response.getHeader('content-type') === 'text/event-stream'
     );
   }
 
-  /** The quotation PDF controller returns a raw StreamableFile; wrapping it in the
-   * {data: ...} envelope would make Nest JSON-serialize it instead of streaming bytes. */
+  /** The quotation (and invoice) PDF controllers return a raw StreamableFile; wrapping it
+   * in the {data: ...} envelope would make Nest JSON-serialize it instead of streaming bytes. */
   private isQuotationPdf(url: string): boolean {
-    return /\/quotations\/[^/]+\/pdf\/?$/.test(url);
+    return /\/quotations\/[^/]+\/(?:invoice-)?pdf\/?$/.test(url);
+  }
+
+  /** Same reasoning as isQuotationPdf, for the payment receipt PDF. */
+  private isReceiptPdf(url: string): boolean {
+    return /\/billing\/payments\/[^/]+\/receipt-pdf\/?$/.test(url);
   }
 
   private isPublicWarrantyPage(url: string): boolean {

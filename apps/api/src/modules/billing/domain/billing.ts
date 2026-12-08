@@ -87,6 +87,7 @@ export type PaymentDraft = {
   paidOn: string;
   method: string | null;
   status: string | null;
+  note?: string | null;
 };
 
 export function customerDisplayName(input: {
