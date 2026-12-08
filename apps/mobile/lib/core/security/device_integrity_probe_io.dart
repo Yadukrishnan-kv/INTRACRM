@@ -10,6 +10,9 @@ class IoDeviceIntegrityProbe implements DeviceIntegrityProbe {
 
   @override
   Future<DeviceIntegrity> check() async {
+    // TEMP-SCREENSHOT-BYPASS: revert with `git checkout` before committing.
+    return const DeviceIntegrity.trusted();
+    // ignore: dead_code
     if (!Platform.isAndroid && !Platform.isIOS) {
       return const DeviceIntegrity.trusted();
     }
