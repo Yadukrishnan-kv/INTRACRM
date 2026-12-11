@@ -23,6 +23,10 @@ export type QuotationPdfInput = {
     totalMinor: number;
     balanceMinor: number;
   };
+  /** Omits Opening/DP Unit Price/DP Total/Margin %/Margin — the vendor-cost columns. */
+  hideDpMargin?: boolean;
+  /** Omits the "PROFIT AFTER DISCOUNT" box, independent of hideDpMargin. */
+  hideProfit?: boolean;
 };
 
 const TEAL = '#12b0a0';
@@ -127,40 +131,48 @@ export async function buildQuotationPdf(input: QuotationPdfInput): Promise<Buffe
     }
 
     // Items table — internal columns (DP price, DP total, margin) alongside
-    // the customer-facing ones, so one PDF serves both purposes.
-    const cols = [
-      { label: 'S. No', w: 20 },
-      { label: 'ITEM', w: 40 },
-      { label: 'DESCRIPTION', w: 110 },
-      { label: 'WIDTH', w: 28 },
-      { label: 'HEIGHT', w: 28 },
-      { label: 'OPENING', w: 32 },
-      { label: 'DP UNIT PRICE', w: 45 },
-      { label: 'DP TOTAL', w: 45 },
-      { label: 'MARGIN %', w: 28 },
-      { label: 'MARGIN', w: 37 },
-      { label: 'UNIT PRICE', w: 45 },
-      { label: 'QTY', w: 24 },
-      { label: 'TOTAL', w: 57 },
-    ];
-    const WIDTH = 3;
-    const HEIGHT = 4;
-    const OPENING = 5;
-    const DP_UNIT = 6;
-    const DP_TOTAL = 7;
-    const MARGIN_PCT = 8;
-    const MARGIN_VAL = 9;
-    const UNIT_PRICE = 10;
-    const QTY = 11;
-    const TOTAL = 12;
+    // the customer-facing ones, so one PDF serves both purposes. When
+    // hideDpMargin is set, the 5 vendor-cost columns are removed outright
+    // (not just left blank) and their width is redistributed proportionally
+    // across the remaining columns, so the table reads as a clean, normal
+    // quotation table rather than one with empty gaps.
+    const ALL_COLUMNS = [
+      { key: 'sno', label: 'S. No', w: 20 },
+      { key: 'item', label: 'ITEM', w: 40 },
+      { key: 'desc', label: 'DESCRIPTION', w: 110 },
+      { key: 'width', label: 'WIDTH', w: 28 },
+      { key: 'height', label: 'HEIGHT', w: 28 },
+      { key: 'opening', label: 'OPENING', w: 32, dpMargin: true },
+      { key: 'dpUnit', label: 'DP UNIT PRICE', w: 45, dpMargin: true },
+      { key: 'dpTotal', label: 'DP TOTAL', w: 45, dpMargin: true },
+      { key: 'marginPct', label: 'MARGIN %', w: 28, dpMargin: true },
+      { key: 'marginVal', label: 'MARGIN', w: 37, dpMargin: true },
+      { key: 'unitPrice', label: 'UNIT PRICE', w: 45 },
+      { key: 'qty', label: 'QTY', w: 24 },
+      { key: 'total', label: 'TOTAL', w: 57 },
+    ] as const;
+    const visibleColumns = ALL_COLUMNS.filter((c) => !input.hideDpMargin || !('dpMargin' in c && c.dpMargin));
+    const widthScale = input.hideDpMargin ? W / visibleColumns.reduce((sum, c) => sum + c.w, 0) : 1;
+    const cols = visibleColumns.map((c) => ({ label: c.label, w: c.w * widthScale }));
+    const colIndex = (key: (typeof ALL_COLUMNS)[number]['key']) => visibleColumns.findIndex((c) => c.key === key);
+    const WIDTH = colIndex('width');
+    const HEIGHT = colIndex('height');
+    const OPENING = colIndex('opening');
+    const DP_UNIT = colIndex('dpUnit');
+    const DP_TOTAL = colIndex('dpTotal');
+    const MARGIN_PCT = colIndex('marginPct');
+    const MARGIN_VAL = colIndex('marginVal');
+    const UNIT_PRICE = colIndex('unitPrice');
+    const QTY = colIndex('qty');
+    const TOTAL = colIndex('total');
     const colX: number[] = [];
     cols.reduce((acc, col, i) => ((colX[i] = acc), acc + col.w), X);
     const HEADER_H = 18;
     const tableHeader = () => {
       cell(X, y, W, HEADER_H, TEAL);
-      cols.forEach((col, i) =>
-        text(col.label, colX[i]!, y + 5, col.w, { size: 6, bold: true, color: '#ffffff', align: 'center' }),
-      );
+      cols.forEach((col, i) => {
+        text(col.label, colX[i]!, y + 5, col.w, { size: 6, bold: true, color: '#ffffff', align: 'center' });
+      });
       y += HEADER_H;
     };
     tableHeader();
@@ -189,17 +201,17 @@ export async function buildQuotationPdf(input: QuotationPdfInput): Promise<Buffe
       text(body, colX[2]!, y + 5, cols[2]!.w);
       text(sizeText(item.width), colX[WIDTH]!, mid, cols[WIDTH]!.w, { align: 'center' });
       text(sizeText(item.height), colX[HEIGHT]!, mid, cols[HEIGHT]!.w, { align: 'center' });
-      text(item.opening ?? '', colX[OPENING]!, mid, cols[OPENING]!.w, { align: 'center' });
+      if (OPENING !== -1) text(item.opening ?? '', colX[OPENING]!, mid, cols[OPENING]!.w, { align: 'center' });
       if (item.vendorPriceMinor != null) {
         const dpTotal = item.vendorPriceMinor * item.quantity;
         const marginValue = item.unitPriceMinor * item.quantity - dpTotal;
         const marginPct = item.unitPriceMinor > 0 ? Math.round((marginValue / (item.unitPriceMinor * item.quantity)) * 100) : 0;
         dpTotalSum += dpTotal;
         marginValueSum += marginValue;
-        text(pdfAmount(item.vendorPriceMinor), colX[DP_UNIT]!, mid, cols[DP_UNIT]!.w, { align: 'center' });
-        text(pdfAmount(dpTotal), colX[DP_TOTAL]!, mid, cols[DP_TOTAL]!.w, { align: 'center' });
-        text(`${marginPct}%`, colX[MARGIN_PCT]!, mid, cols[MARGIN_PCT]!.w, { align: 'center' });
-        text(pdfAmount(marginValue), colX[MARGIN_VAL]!, mid, cols[MARGIN_VAL]!.w, { align: 'center' });
+        if (DP_UNIT !== -1) text(pdfAmount(item.vendorPriceMinor), colX[DP_UNIT]!, mid, cols[DP_UNIT]!.w, { align: 'center' });
+        if (DP_TOTAL !== -1) text(pdfAmount(dpTotal), colX[DP_TOTAL]!, mid, cols[DP_TOTAL]!.w, { align: 'center' });
+        if (MARGIN_PCT !== -1) text(`${marginPct}%`, colX[MARGIN_PCT]!, mid, cols[MARGIN_PCT]!.w, { align: 'center' });
+        if (MARGIN_VAL !== -1) text(pdfAmount(marginValue), colX[MARGIN_VAL]!, mid, cols[MARGIN_VAL]!.w, { align: 'center' });
       }
       text(pdfAmount(item.unitPriceMinor), colX[UNIT_PRICE]!, mid, cols[UNIT_PRICE]!.w, { align: 'center' });
       text(String(item.quantity), colX[QTY]!, mid, cols[QTY]!.w, { align: 'center' });
@@ -220,39 +232,52 @@ export async function buildQuotationPdf(input: QuotationPdfInput): Promise<Buffe
     ensure(18);
     const qtySum = q.items.reduce((sum, item) => sum + item.quantity, 0);
     cell(X, y, W, 18, TEAL);
-    text('SUB TOTAL', X, y + 5, colX[DP_UNIT]! - X, { bold: true, color: '#ffffff', align: 'center', size: 8 });
-    if (dpTotalSum > 0) text(pdfAmount(dpTotalSum), colX[DP_TOTAL]!, y + 5, cols[DP_TOTAL]!.w, { bold: true, color: '#ffffff', align: 'center', size: 8 });
-    if (marginValueSum > 0) text(pdfAmount(marginValueSum), colX[MARGIN_VAL]!, y + 5, cols[MARGIN_VAL]!.w, { bold: true, color: '#ffffff', align: 'center', size: 8 });
+    const subTotalLabelEndX = DP_UNIT !== -1 ? colX[DP_UNIT]! : colX[UNIT_PRICE]!;
+    text('SUB TOTAL', X, y + 5, subTotalLabelEndX - X, { bold: true, color: '#ffffff', align: 'center', size: 8 });
+    if (DP_TOTAL !== -1 && dpTotalSum > 0) text(pdfAmount(dpTotalSum), colX[DP_TOTAL]!, y + 5, cols[DP_TOTAL]!.w, { bold: true, color: '#ffffff', align: 'center', size: 8 });
+    if (MARGIN_VAL !== -1 && marginValueSum > 0) text(pdfAmount(marginValueSum), colX[MARGIN_VAL]!, y + 5, cols[MARGIN_VAL]!.w, { bold: true, color: '#ffffff', align: 'center', size: 8 });
     const unitPriceSum = q.items.reduce((sum, item) => sum + item.unitPriceMinor, 0);
     text(pdfAmount(unitPriceSum), colX[UNIT_PRICE]!, y + 5, cols[UNIT_PRICE]!.w, { bold: true, color: '#ffffff', align: 'center', size: 8 });
     text(String(qtySum), colX[QTY]!, y + 5, cols[QTY]!.w, { bold: true, color: '#ffffff', align: 'center', size: 8 });
     text(pdfAmount(q.subtotalMinor), colX[TOTAL]!, y + 5, cols[TOTAL]!.w, { bold: true, color: '#ffffff', align: 'center', size: 8 });
     y += 18;
 
-    // Bank details + profit after discount + discount / GST / grand total
+    // Bank details + profit after discount + discount / GST / grand total.
+    // This footer's geometry is fixed/independent of the items table's columns
+    // (which shrink/grow with hideDpMargin) — only the profit box itself
+    // disappears (and its width is absorbed by the grand-total box) when
+    // hideProfit is set, so there is never an empty bordered box here either.
     ensure(110);
     const boxH = 92;
-    const midX = colX[DP_UNIT]!;
-    const profitW = cols[DP_UNIT]!.w + cols[DP_TOTAL]!.w + cols[MARGIN_PCT]!.w + cols[MARGIN_VAL]!.w;
+    const BANK_W = 120;
+    const SIGNATURE_W = 138;
+    const PROFIT_W = 155;
+    const midX = X + BANK_W + SIGNATURE_W;
+    const profitW = !input.hideProfit && dpTotalSum > 0 ? PROFIT_W : 0;
     const rightX2 = midX + profitW;
-    cell(X, y, 120, boxH);
-    cell(X + 120, y, midX - X - 120, boxH);
+    cell(X, y, BANK_W, boxH);
+    cell(X + BANK_W, y, SIGNATURE_W, boxH);
     const bank = [company, ...input.settings.bankDetails.split('\n').map((l) => l.trim()).filter(Boolean)];
-    text(bank[0] ?? '', X, y + 20, 120, { bold: true, align: 'center', size: 7.5 });
-    text(bank.slice(1).join('\n'), X, y + 33, 120, { align: 'center', size: 7 });
-    text(`For ${company}`, X + 120, y + 14, midX - X - 120, { align: 'center', size: 8, bold: true });
-    cell(midX, y, profitW, boxH);
-    if (dpTotalSum > 0) {
+    text(bank[0] ?? '', X, y + 20, BANK_W, { bold: true, align: 'center', size: 7.5 });
+    text(bank.slice(1).join('\n'), X, y + 33, BANK_W, { align: 'center', size: 7 });
+    text(`For ${company}`, X + BANK_W, y + 14, SIGNATURE_W, { align: 'center', size: 8, bold: true });
+    if (profitW > 0) {
+      cell(midX, y, profitW, boxH);
       text('PROFIT AFTER DISCOUNT', midX, y + 14, profitW, { bold: true, align: 'center', size: 7.5 });
       text(pdfAmount(q.profitMinor, true), midX, y + 40, profitW, { bold: true, align: 'center', size: 11 });
     }
     const rightW = X + W - rightX2;
+    // Fixed (not scaled with the table's TOTAL column) so the DISCOUNT/GST/
+    // GRAND TOTAL value box keeps the same proportions whether or not the
+    // table columns above were widened by hideDpMargin.
+    const FOOTER_VALUE_W = 57;
+    const footerValueX = X + W - FOOTER_VALUE_W;
     let ry = y;
     const sumRow = (label: string, value: string) => {
-      cell(rightX2, ry, rightW - cols[TOTAL]!.w, 18);
-      text(label, rightX2, ry + 5, rightW - cols[TOTAL]!.w, { bold: true, size: 8 });
-      cell(colX[TOTAL]!, ry, cols[TOTAL]!.w, 18);
-      text(value, colX[TOTAL]!, ry + 5, cols[TOTAL]!.w, { align: 'center', size: 8 });
+      cell(rightX2, ry, rightW - FOOTER_VALUE_W, 18);
+      text(label, rightX2, ry + 5, rightW - FOOTER_VALUE_W, { bold: true, size: 8 });
+      cell(footerValueX, ry, FOOTER_VALUE_W, 18);
+      text(value, footerValueX, ry + 5, FOOTER_VALUE_W, { align: 'center', size: 8 });
       ry += 18;
     };
     if (q.discountMinor > 0 || q.gstInclusive) sumRow('DISCOUNT', q.discountMinor > 0 ? pdfAmount(q.discountMinor) : '0');

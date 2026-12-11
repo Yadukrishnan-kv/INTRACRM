@@ -3,6 +3,7 @@ import { AuditModule } from '../audit/audit.module';
 import { CrmLeadsModule } from '../crm-leads/crm-leads.module';
 import { DirectoryModule } from '../directory/directory.module';
 import { PipelineModule } from '../pipeline/pipeline.module';
+import { AccountsPaymentReportController } from './interface/http/accounts-payment-report.controller';
 import { PipelineReportController } from './interface/http/pipeline-report.controller';
 import { SiteVisitReportController } from './interface/http/site-visit-report.controller';
 import { QuotationReportController } from './interface/http/quotation-report.controller';
@@ -50,6 +51,7 @@ import { ReportExportService } from './application/report-export.service';
   ],
   controllers: [
     ReportExportController,
+    AccountsPaymentReportController,
     StaffReportController,
     LeadReportController,
     FollowUpReportController,

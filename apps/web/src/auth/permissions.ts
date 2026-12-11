@@ -43,6 +43,7 @@ export const P = {
   billingSync: 'billing:sync',
   billingPaymentRecord: 'billing:payment_record',
   auditRead: 'audit:read',
+  auditManage: 'audit:manage',
 } as const;
 
 export type Permission = (typeof P)[keyof typeof P];

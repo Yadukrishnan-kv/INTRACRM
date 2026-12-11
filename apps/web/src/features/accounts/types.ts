@@ -17,6 +17,7 @@ export type AccountInvoice = {
 export type AccountPayment = {
   id: string;
   invoiceId: string;
+  version: number;
   provider: string;
   externalId: string;
   amountMinor: number;
@@ -46,6 +47,24 @@ export type AccountInvoiceView = {
   syncStatus: string;
   lastSyncedAt: string | null;
   warning: string | null;
+};
+
+export type AccountPaymentRow = {
+  id: string;
+  invoiceId: string;
+  invoiceNumber: string;
+  quotationNumber: string | null;
+  customerName: string | null;
+  assigneeName: string | null;
+  invoicePaymentStatus: string;
+  externalId: string;
+  amountMinor: number;
+  currency: string;
+  method: string | null;
+  status: string | null;
+  note: string | null;
+  paidOn: string;
+  receivedAt: string;
 };
 
 export type AccountDetail = {

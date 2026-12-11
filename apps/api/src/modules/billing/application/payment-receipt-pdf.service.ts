@@ -4,9 +4,7 @@ import { AppException } from '../../../common/exceptions/app.exception';
 import { ErrorCodes } from '../../../common/exceptions/error-codes';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { parseQuotationSettings } from '../../quotations/domain/quotation-settings';
-import { buildQuotationPdf } from '../../quotations/application/quotation-pdf';
-import { toQuotationView } from '../../quotations/application/quotation.mapper';
-import { quotationInclude } from '../../quotations/application/quotations.service';
+import { buildReceiptPdf } from './receipt-pdf';
 
 @Injectable()
 export class PaymentReceiptPdfService {
@@ -30,7 +28,7 @@ export class PaymentReceiptPdfService {
     }
     const row = await this.prisma.quotation.findFirst({
       where: { id: invoice.quotationId, tenantId, deletedAt: null },
-      include: quotationInclude,
+      select: { leadId: true },
     });
     if (!row) {
       throw new AppException(HttpStatus.NOT_FOUND, 'Quotation not found', { code: ErrorCodes.NOT_FOUND });
@@ -41,31 +39,23 @@ export class PaymentReceiptPdfService {
     });
     const lead = await this.prisma.lead.findFirst({
       where: { id: row.leadId, tenantId },
-      select: { primaryPhone: true, city: true },
+      select: { customerName: true, primaryPhone: true, city: true },
     });
-    const view = toQuotationView(row);
-    const buffer = await buildQuotationPdf({
+    const settings = parseQuotationSettings(tenant?.settings);
+    const buffer = await buildReceiptPdf({
       tenantName: tenant?.name ?? '',
-      settings: parseQuotationSettings(tenant?.settings),
-      quotation: {
-        ...view,
-        quotationNumber: payment.externalId,
-        revision: 1,
-        sentAt: payment.paidOn.toISOString(),
-      },
+      companyName: settings.companyName,
+      logoDataUrl: settings.logoDataUrl,
+      receiptNumber: payment.externalId,
+      paidOn: payment.paidOn.toISOString(),
+      customerName: lead?.customerName ?? null,
       customerPhone: lead?.primaryPhone ?? null,
       location: lead?.city ?? null,
-      documentLabel: 'RECEIPT',
-      documentNumberLabel: 'RECEIPT NO.',
-      paymentSummary: {
-        invoiceNumber: invoice.invoiceNumber,
-        amountPaidMinor: Number(payment.amountMinor),
-        paidOn: payment.paidOn.toISOString().slice(0, 10),
-        method: payment.method,
-        note: payment.note,
-        totalMinor: Number(invoice.totalMinor),
-        balanceMinor: Number(invoice.balanceMinor),
-      },
+      invoiceNumber: invoice.invoiceNumber,
+      amountPaidMinor: Number(payment.amountMinor),
+      method: payment.method,
+      note: payment.note,
+      totalMinor: Number(invoice.totalMinor),
     });
     return { buffer, filename: `${payment.externalId}.pdf` };
   }

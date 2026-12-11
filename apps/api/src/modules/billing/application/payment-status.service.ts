@@ -5,6 +5,8 @@ import { ErrorCodes } from '../../../common/exceptions/error-codes';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { TIMELINE_EVENT } from '../../activities/domain/timeline-events';
 import { TimelineWriter } from '../../activities/application/timeline.writer';
+import { AuditWriter, trackPayload } from '../../audit/application/audit.writer';
+import { TRACK_ACTION, TRACK_RESOURCE } from '../../audit/domain/track-events';
 import {
   applyPaymentBalance,
   BILLING_DIRECTION,
@@ -25,6 +27,7 @@ export class PaymentStatusService {
     private readonly gateway: BillingGateway,
     private readonly invoices: InvoiceSyncService,
     private readonly timeline: TimelineWriter,
+    private readonly audit: AuditWriter,
   ) {}
 
   async refreshInvoice(actor: AuthUser, invoiceId: string) {
@@ -68,11 +71,23 @@ export class PaymentStatusService {
     const totalMinor = pulled.invoice?.totalMinor ?? Number(invoice.totalMinor);
     const balanceMinor = pulled.invoice?.balanceMinor ?? applyPaymentBalance(totalMinor, paid);
     const invoiceStatus = pulled.invoice?.status ?? invoice.status;
-    return this.recalculate(actor, invoice.id, {
+    const invoiceView = await this.recalculate(actor, invoice.id, {
       invoiceStatus,
       totalMinor,
       balanceMinor,
     });
+    await this.audit.record({
+      tenantId,
+      actor,
+      action: TRACK_ACTION.update,
+      resourceType: TRACK_RESOURCE.billingInvoice,
+      resourceId: invoice.id,
+      after: trackPayload(`Invoice ${invoiceView.invoiceNumber} payments refreshed`, {
+        paymentStatus: invoiceView.paymentStatus,
+        balanceMinor: invoiceView.balanceMinor,
+      }),
+    });
+    return invoiceView;
   }
 
   /**
@@ -123,7 +138,101 @@ export class PaymentStatusService {
       totalMinor: Number(invoice.totalMinor),
       balanceMinor: applyPaymentBalance(Number(invoice.totalMinor), paid),
     });
+    await this.audit.record({
+      tenantId,
+      actor,
+      action: TRACK_ACTION.create,
+      resourceType: TRACK_RESOURCE.billingPayment,
+      resourceId: payment.id,
+      after: trackPayload(
+        `Payment of ${invoice.currency} ${(input.amountMinor / 100).toFixed(2)} recorded`,
+        {
+          invoiceId: invoice.id,
+          amountMinor: input.amountMinor,
+          currency: invoice.currency,
+          method: input.method,
+        },
+      ),
+    });
     return { invoice: invoiceView, payment: this.toPaymentView(payment) };
+  }
+
+  /** Corrects a manually-recorded payment entry (amount/method/date/note). Gateway-synced payments can't be edited here. */
+  async updateManual(
+    actor: AuthUser,
+    paymentId: string,
+    input: { amountMinor: number; method: string | null; paidOn: string; note: string | null; version?: number },
+  ) {
+    const tenantId = this.requireTenant(actor);
+    const payment = await this.prisma.billingPayment.findFirst({
+      where: { id: paymentId, tenantId, deletedAt: null },
+    });
+    if (!payment) {
+      throw new AppException(HttpStatus.NOT_FOUND, 'Payment not found', { code: ErrorCodes.NOT_FOUND });
+    }
+    if (payment.provider !== 'manual') {
+      throw new AppException(HttpStatus.CONFLICT, 'Only manually recorded payments can be edited', {
+        code: ErrorCodes.CONFLICT,
+      });
+    }
+    if (input.version != null && input.version !== payment.version) {
+      throw new AppException(HttpStatus.CONFLICT, 'Payment was updated by someone else', {
+        code: ErrorCodes.STALE_VERSION,
+      });
+    }
+    const invoice = await this.prisma.billingInvoice.findFirst({
+      where: { id: payment.invoiceId, tenantId, deletedAt: null },
+    });
+    if (!invoice) {
+      throw new AppException(HttpStatus.NOT_FOUND, 'Invoice not found', { code: ErrorCodes.NOT_FOUND });
+    }
+    if (invoice.status === INVOICE_STATUS.cancelled || invoice.status === INVOICE_STATUS.void) {
+      throw new AppException(HttpStatus.CONFLICT, 'This invoice has been cancelled', { code: ErrorCodes.CONFLICT });
+    }
+    if (input.amountMinor <= 0) {
+      throw new AppException(HttpStatus.BAD_REQUEST, 'Amount must be greater than zero', {
+        code: ErrorCodes.BAD_REQUEST,
+      });
+    }
+    const others = await this.prisma.billingPayment.findMany({
+      where: { invoiceId: invoice.id, deletedAt: null, id: { not: paymentId } },
+      select: { amountMinor: true },
+    });
+    const othersTotal = others.reduce((sum, row) => sum + Number(row.amountMinor), 0);
+    if (othersTotal + input.amountMinor > Number(invoice.totalMinor)) {
+      throw new AppException(HttpStatus.CONFLICT, 'Amount exceeds the invoice total', { code: ErrorCodes.CONFLICT });
+    }
+    const updated = await this.prisma.billingPayment.update({
+      where: { id: paymentId },
+      data: {
+        amountMinor: BigInt(input.amountMinor),
+        method: input.method,
+        note: input.note,
+        paidOn: new Date(`${input.paidOn}T00:00:00.000Z`),
+        updatedBy: actor.membershipId ? actor.userId : null,
+        version: { increment: 1 },
+      },
+    });
+    const paid = await this.paidTotal(invoice.id);
+    const invoiceView = await this.recalculate(actor, invoice.id, {
+      invoiceStatus: invoice.status,
+      totalMinor: Number(invoice.totalMinor),
+      balanceMinor: applyPaymentBalance(Number(invoice.totalMinor), paid),
+    });
+    await this.audit.record({
+      tenantId,
+      actor,
+      action: TRACK_ACTION.update,
+      resourceType: TRACK_RESOURCE.billingPayment,
+      resourceId: updated.id,
+      after: trackPayload(`Payment updated to ${invoice.currency} ${(input.amountMinor / 100).toFixed(2)}`, {
+        invoiceId: invoice.id,
+        amountMinor: input.amountMinor,
+        currency: invoice.currency,
+        method: input.method,
+      }),
+    });
+    return { invoice: invoiceView, payment: this.toPaymentView(updated) };
   }
 
   async applyInbound(actor: AuthUser, draft: PaymentDraft) {
@@ -136,13 +245,30 @@ export class PaymentStatusService {
         code: ErrorCodes.NOT_FOUND,
       });
     }
-    await this.recordPayment(actor, invoice.id, draft);
+    const payment = await this.recordPayment(actor, invoice.id, draft);
     const paid = await this.paidTotal(invoice.id);
-    return this.recalculate(actor, invoice.id, {
+    const invoiceView = await this.recalculate(actor, invoice.id, {
       invoiceStatus: invoice.status,
       totalMinor: Number(invoice.totalMinor),
       balanceMinor: applyPaymentBalance(Number(invoice.totalMinor), paid),
     });
+    await this.audit.record({
+      tenantId,
+      actor,
+      action: TRACK_ACTION.create,
+      resourceType: TRACK_RESOURCE.billingPayment,
+      resourceId: payment.id,
+      after: trackPayload(
+        `Inbound payment of ${draft.currency} ${(draft.amountMinor / 100).toFixed(2)} recorded`,
+        {
+          invoiceId: invoice.id,
+          amountMinor: draft.amountMinor,
+          currency: draft.currency,
+          provider: invoice.provider,
+        },
+      ),
+    });
+    return invoiceView;
   }
 
   toPaymentView(row: {
@@ -157,10 +283,12 @@ export class PaymentStatusService {
     note?: string | null;
     paidOn: Date;
     receivedAt: Date;
+    version?: number;
   }) {
     return {
       id: row.id,
       invoiceId: row.invoiceId,
+      version: row.version ?? 1,
       provider: row.provider,
       externalId: row.externalId,
       amountMinor: Number(row.amountMinor),

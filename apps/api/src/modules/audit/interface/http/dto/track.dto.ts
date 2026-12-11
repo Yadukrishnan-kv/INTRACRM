@@ -1,5 +1,5 @@
-import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsDateString, IsIn, IsOptional, IsUUID } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsDateString, IsIn, IsOptional, IsUUID } from 'class-validator';
 import { CursorPageQueryDto } from '../../../../../common/pagination/cursor-page';
 import { TRACK_ACTIONS, TRACK_RESOURCES } from '../../../domain/track-events';
 
@@ -18,6 +18,11 @@ export class TrackListQuery extends CursorPageQueryDto {
   @IsOptional()
   @IsUUID()
   resourceId?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID()
+  actorId?: string;
 
   @ApiPropertyOptional()
   @IsOptional()
@@ -50,4 +55,13 @@ export class TrackReportQuery {
   @IsOptional()
   @IsIn([...TRACK_RESOURCES])
   resourceType?: (typeof TRACK_RESOURCES)[number];
+}
+
+export class BulkDeleteTracksRequest {
+  @ApiProperty({ type: [String] })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(200)
+  @IsUUID(undefined, { each: true })
+  ids!: string[];
 }

@@ -19,6 +19,8 @@ import {
   encodeCursor,
 } from '../../../common/pagination/cursor-page';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { AuditWriter, trackPayload } from '../../audit/application/audit.writer';
+import { TRACK_ACTION, TRACK_RESOURCE } from '../../audit/domain/track-events';
 import { TargetsService } from '../../targets/application/targets.service';
 import {
   PERIOD_CATALOG,
@@ -78,6 +80,7 @@ export class IncentivesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly targets: TargetsService,
+    private readonly audit: AuditWriter,
   ) {}
 
   catalog() {
@@ -157,6 +160,16 @@ export class IncentivesService {
         },
         include: planInclude,
       });
+      await this.audit.record({
+        tenantId,
+        actor,
+        action: TRACK_ACTION.create,
+        resourceType: TRACK_RESOURCE.incentivePlan,
+        resourceId: created.id,
+        after: trackPayload(`Incentive plan '${created.name}' created`, {
+          metricCode: created.metricCode,
+        }),
+      });
       return toPlanView(created as PlanRow);
     } catch (error) {
       throw this.writeError(error, 'A plan with this name already exists');
@@ -193,6 +206,14 @@ export class IncentivesService {
         },
         include: planInclude,
       });
+      await this.audit.record({
+        tenantId,
+        actor,
+        action: TRACK_ACTION.update,
+        resourceType: TRACK_RESOURCE.incentivePlan,
+        resourceId: updated.id,
+        after: trackPayload(`Incentive plan '${updated.name}' updated`),
+      });
       return toPlanView(updated as PlanRow);
     } catch (error) {
       throw this.writeError(error, 'A plan with this name already exists');
@@ -201,7 +222,7 @@ export class IncentivesService {
 
   async removePlan(actor: AuthUser, planId: string): Promise<{ id: string }> {
     const tenantId = this.requireTenant(actor);
-    await this.requirePlan(tenantId, planId);
+    const current = await this.requirePlan(tenantId, planId);
     // A plan that has already paid someone is archived, not deleted: the
     // payout rows reference it and must stay explainable.
     const paid = await this.prisma.incentivePayout.count({
@@ -217,6 +238,14 @@ export class IncentivesService {
       where: { id: planId },
       data: { deletedAt: new Date(), deletedBy: actor.userId },
     });
+    await this.audit.record({
+      tenantId,
+      actor,
+      action: TRACK_ACTION.delete,
+      resourceType: TRACK_RESOURCE.incentivePlan,
+      resourceId: planId,
+      before: trackPayload(`Incentive plan '${current.name}' deleted`),
+    });
     return { id: planId };
   }
 
@@ -226,7 +255,7 @@ export class IncentivesService {
 
   async addSlab(actor: AuthUser, planId: string, dto: UpsertSlabRequest): Promise<SlabView> {
     const tenantId = this.requireTenant(actor);
-    await this.requirePlan(tenantId, planId);
+    const plan = await this.requirePlan(tenantId, planId);
     this.assertSlab(dto);
     try {
       const created = await this.prisma.incentiveSlab.create({
@@ -245,6 +274,14 @@ export class IncentivesService {
           updatedBy: actor.userId,
         },
       });
+      await this.audit.record({
+        tenantId,
+        actor,
+        action: TRACK_ACTION.create,
+        resourceType: TRACK_RESOURCE.incentivePlan,
+        resourceId: created.id,
+        after: trackPayload(`Slab added to plan '${plan.name}'`, { planId }),
+      });
       return toSlabView(created);
     } catch (error) {
       throw this.writeError(error, 'This band overlaps an existing slab');
@@ -258,7 +295,7 @@ export class IncentivesService {
     dto: UpsertSlabRequest,
   ): Promise<SlabView> {
     const tenantId = this.requireTenant(actor);
-    await this.requirePlan(tenantId, planId);
+    const plan = await this.requirePlan(tenantId, planId);
     const current = await this.prisma.incentiveSlab.findFirst({
       where: { id: slabId, planId, tenantId },
       select: { id: true },
@@ -284,6 +321,14 @@ export class IncentivesService {
           updatedBy: actor.userId,
         },
       });
+      await this.audit.record({
+        tenantId,
+        actor,
+        action: TRACK_ACTION.update,
+        resourceType: TRACK_RESOURCE.incentivePlan,
+        resourceId: updated.id,
+        after: trackPayload(`Slab updated on plan '${plan.name}'`, { planId }),
+      });
       return toSlabView(updated);
     } catch (error) {
       throw this.writeError(error, 'This band overlaps an existing slab');
@@ -292,7 +337,7 @@ export class IncentivesService {
 
   async removeSlab(actor: AuthUser, planId: string, slabId: string): Promise<{ id: string }> {
     const tenantId = this.requireTenant(actor);
-    await this.requirePlan(tenantId, planId);
+    const plan = await this.requirePlan(tenantId, planId);
     const deleted = await this.prisma.incentiveSlab.deleteMany({
       where: { id: slabId, planId, tenantId },
     });
@@ -301,6 +346,14 @@ export class IncentivesService {
         code: ErrorCodes.NOT_FOUND,
       });
     }
+    await this.audit.record({
+      tenantId,
+      actor,
+      action: TRACK_ACTION.delete,
+      resourceType: TRACK_RESOURCE.incentivePlan,
+      resourceId: slabId,
+      before: trackPayload(`Slab removed from plan '${plan.name}'`, { planId }),
+    });
     return { id: slabId };
   }
 
@@ -444,6 +497,22 @@ export class IncentivesService {
         });
       }
       written += 1;
+    }
+
+    if (written > 0) {
+      // One summary row per compute run rather than one per payout — a run
+      // can touch hundreds of members and a per-row log would just be noise.
+      await this.audit.record({
+        tenantId,
+        actor,
+        action: TRACK_ACTION.create,
+        resourceType: TRACK_RESOURCE.incentivePlan,
+        resourceId: plan.id,
+        after: trackPayload(
+          `Incentive computed for plan '${plan.name}' (${periodLabel(plan.periodType, period.start, period.end)})`,
+          { written, skipped },
+        ),
+      });
     }
 
     return {
@@ -653,6 +722,14 @@ export class IncentivesService {
         },
         include: payoutInclude,
       });
+      await this.audit.record({
+        tenantId,
+        actor,
+        action: TRACK_ACTION.statusChange,
+        resourceType: TRACK_RESOURCE.incentivePlan,
+        resourceId: payoutId,
+        after: trackPayload('Payout approved', { payableAmount: Number(updated.payableAmount) }),
+      });
       return toPayoutView(updated);
     }
 
@@ -676,6 +753,14 @@ export class IncentivesService {
         },
         include: payoutInclude,
       });
+      await this.audit.record({
+        tenantId,
+        actor,
+        action: TRACK_ACTION.statusChange,
+        resourceType: TRACK_RESOURCE.incentivePlan,
+        resourceId: payoutId,
+        after: trackPayload('Payout voided', { payableAmount: Number(updated.payableAmount) }),
+      });
       return toPayoutView(updated);
     }
 
@@ -695,6 +780,14 @@ export class IncentivesService {
         updatedBy: actor.userId,
       },
       include: payoutInclude,
+    });
+    await this.audit.record({
+      tenantId,
+      actor,
+      action: TRACK_ACTION.statusChange,
+      resourceType: TRACK_RESOURCE.incentivePlan,
+      resourceId: payoutId,
+      after: trackPayload('Payout paid', { paidAmount: Number(updated.paidAmount) }),
     });
     return toPayoutView(updated);
   }

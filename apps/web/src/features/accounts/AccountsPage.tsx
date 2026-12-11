@@ -24,13 +24,34 @@ export function AccountsPage() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const paymentStatus = params.get('status') ?? '';
-  const setFilter = (id: string) => setParams(id ? { status: id } : {}, { replace: true });
-  const query = { paymentStatus: paymentStatus || undefined };
+  const q = params.get('q') ?? '';
+  const setFilter = (id: string) => setParams((prev) => {
+    const next = new URLSearchParams(prev);
+    if (id) next.set('status', id); else next.delete('status');
+    return next;
+  }, { replace: true });
+  const setQ = (value: string) => setParams((prev) => {
+    const next = new URLSearchParams(prev);
+    if (value) next.set('q', value); else next.delete('q');
+    return next;
+  }, { replace: true });
+  const query = { paymentStatus: paymentStatus || undefined, q: q || undefined };
   const list = useCursorList(accountsKeys.list(query), (cursor) => accountsApi.list(query, cursor));
 
   return (
     <>
       <PageHeader title="Accounts" subtitle="Won quotations with an invoice — track collections and download receipts." />
+
+      <div className="toolbar accounts-toolbar">
+        <input
+          type="search"
+          className="input"
+          placeholder="Search by invoice or customer"
+          aria-label="Search by invoice or customer"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+        />
+      </div>
 
       <div className="btn-row chip-scroll accounts-chip-row" role="group" aria-label="Payment status">
         {FILTERS.map((f) => (

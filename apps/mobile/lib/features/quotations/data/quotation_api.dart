@@ -63,6 +63,7 @@ class QuotationApi {
     List<Map<String, String>>? specs,
     int? discountMinor,
     bool? gstInclusive,
+    String? assignedToMembershipId,
   }) {
     return _client.post(
       '/quotations',
@@ -78,6 +79,7 @@ class QuotationApi {
         if (terms != null && terms.isNotEmpty) 'terms': terms,
         'validUntilOn': ?validUntilOn,
         'expectedCloseOn': ?expectedCloseOn,
+        'assignedToMembershipId': ?assignedToMembershipId,
       },
       parse: (json) => Quotation.fromJson(json! as Map<String, dynamic>),
     );
@@ -96,6 +98,7 @@ class QuotationApi {
     List<Map<String, String>>? specs,
     int? discountMinor,
     bool? gstInclusive,
+    String? assignedToMembershipId,
   }) {
     return _client.patch(
       '/quotations/$id',
@@ -111,14 +114,29 @@ class QuotationApi {
         'terms': ?terms,
         'validUntilOn': ?validUntilOn,
         'expectedCloseOn': ?expectedCloseOn,
+        'assignedToMembershipId': ?assignedToMembershipId,
       },
       parse: (json) => Quotation.fromJson(json! as Map<String, dynamic>),
     );
   }
 
-  Future<Result<List<int>>> pdf(String id) => _client.getBytes('/quotations/$id/pdf');
+  Future<Result<List<int>>> pdf(String id, {bool? hideDpMargin, bool? hideProfit}) => _client.getBytes(
+        '/quotations/$id/pdf',
+        query: _pdfQuery(hideDpMargin: hideDpMargin, hideProfit: hideProfit),
+      );
 
-  Future<Result<List<int>>> invoicePdf(String id) => _client.getBytes('/quotations/$id/invoice-pdf');
+  Future<Result<List<int>>> invoicePdf(String id, {bool? hideDpMargin, bool? hideProfit}) => _client.getBytes(
+        '/quotations/$id/invoice-pdf',
+        query: _pdfQuery(hideDpMargin: hideDpMargin, hideProfit: hideProfit),
+      );
+
+  Map<String, dynamic>? _pdfQuery({bool? hideDpMargin, bool? hideProfit}) {
+    if (hideDpMargin != true && hideProfit != true) return null;
+    return {
+      if (hideDpMargin == true) 'hideDpMargin': 'true',
+      if (hideProfit == true) 'hideProfit': 'true',
+    };
+  }
 
   Future<Result<ApiSuccess<bool>>> remove(String id) {
     return _client.delete(

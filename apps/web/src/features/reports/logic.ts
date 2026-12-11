@@ -33,6 +33,7 @@ export const HUB_LINKS: HubLink[] = [
   { group: 'Reports', title: 'Follow-up report', subtitle: 'Completion, overdue, and staff load', to: '/reports/follow-ups', anyOf: [P.followUpRead] },
   { group: 'Reports', title: 'Quotation report', subtitle: 'Status, value, and close chance', to: '/reports/quotations', anyOf: [P.quotationRead] },
   { group: 'Reports', title: 'Sales report', subtitle: 'Won deals, revenue, and win rate', to: '/reports/sales', anyOf: [P.quotationRead] },
+  { group: 'Reports', title: 'Accounts payment report', subtitle: 'Collections by method, status, and assignee', to: '/reports/accounts-payments', anyOf: [P.billingRead] },
   { group: 'Reports', title: 'Warranty report', subtitle: 'Active, expired, claimed, and void', to: '/reports/warranties', anyOf: [P.warrantyRead] },
   { group: 'Reports', title: 'Site visit report', subtitle: 'Check-ins, GPS, photos, and outcomes', to: '/reports/site-visits', anyOf: [P.siteVisitRead] },
   { group: 'Reports', title: 'Attendance report', subtitle: 'Punch in/out, present, late, and hours', to: '/reports/attendance', anyOf: [P.attendanceRead] },
@@ -107,7 +108,29 @@ export function ratioBps(numerator: number, denominator: number): number | null 
   return Math.round((numerator / denominator) * 10_000);
 }
 
-const RESOURCE_LABELS: Record<string, string> = { lead: 'Lead', quotation: 'Quotation', follow_up: 'Follow-up' };
+const RESOURCE_LABELS: Record<string, string> = {
+  lead: 'Lead',
+  quotation: 'Quotation',
+  follow_up: 'Follow-up',
+  session: 'Session',
+  page: 'Page',
+  comms_template: 'Comms template',
+  attendance: 'Attendance settings',
+  catalog: 'Catalog',
+  billing_customer: 'Billing customer',
+  billing_invoice: 'Invoice',
+  billing_payment: 'Payment',
+  staff: 'Staff',
+  team: 'Team',
+  warranty: 'Warranty',
+  notification: 'Notification',
+  site_visit: 'Site visit',
+  incentive_plan: 'Incentive plan',
+  target: 'Target',
+  role: 'Role',
+  membership: 'Membership',
+  order: 'Order',
+};
 
 export function resourceLabel(code: string): string {
   return RESOURCE_LABELS[code] ?? code.replace(/_/g, ' ');

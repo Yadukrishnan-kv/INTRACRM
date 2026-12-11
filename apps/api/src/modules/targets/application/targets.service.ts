@@ -12,6 +12,8 @@ import {
 import { AuthUser } from '../../../common/auth/current-user.decorator';
 import { AppException } from '../../../common/exceptions/app.exception';
 import { ErrorCodes } from '../../../common/exceptions/error-codes';
+import { AuditWriter, trackPayload } from '../../audit/application/audit.writer';
+import { TRACK_ACTION, TRACK_RESOURCE } from '../../audit/domain/track-events';
 import { INVOICE_STATUS } from '../../billing/domain/billing';
 import {
   buildPageMeta,
@@ -154,7 +156,10 @@ export function boardDays(periodStart: string, periodEnd: string, today: string)
 
 @Injectable()
 export class TargetsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditWriter,
+  ) {}
 
   async catalog(actor: AuthUser) {
     const tenantId = this.requireTenant(actor);
@@ -469,6 +474,19 @@ export class TargetsService {
         },
         include: targetInclude,
       });
+      await this.audit.record({
+        tenantId,
+        actor,
+        action: TRACK_ACTION.create,
+        resourceType: TRACK_RESOURCE.target,
+        resourceId: created.id,
+        after: trackPayload(`Target created for ${dto.metricCode}`, {
+          metricCode: dto.metricCode,
+          scopeType: dto.scopeType,
+          targetValue: dto.targetValue,
+          periodType: dto.periodType,
+        }),
+      });
       return this.get(actor, created.id);
     } catch (error) {
       this.throwWriteError(error);
@@ -547,6 +565,21 @@ export class TargetsService {
         where: { id: existing.id },
         data,
       });
+      await this.audit.record({
+        tenantId,
+        actor,
+        action: TRACK_ACTION.update,
+        resourceType: TRACK_RESOURCE.target,
+        resourceId: existing.id,
+        before: trackPayload(`Target for ${existing.metricCode}`, {
+          metricCode: existing.metricCode,
+          targetValue: Number(existing.targetValue),
+        }),
+        after: trackPayload(`Target updated for ${metricCode}`, {
+          metricCode,
+          targetValue: dto.targetValue ?? Number(existing.targetValue),
+        }),
+      });
       return this.get(actor, existing.id);
     } catch (error) {
       this.throwWriteError(error);
@@ -557,7 +590,7 @@ export class TargetsService {
     const tenantId = this.requireTenant(actor);
     const existing = await this.prisma.target.findFirst({
       where: { id: targetId, tenantId, deletedAt: null },
-      select: { id: true, version: true },
+      select: { id: true, version: true, metricCode: true, targetValue: true },
     });
     if (!existing) {
       throw new AppException(HttpStatus.NOT_FOUND, 'Target not found', {
@@ -572,6 +605,17 @@ export class TargetsService {
         updatedBy: actor.userId,
         version: { increment: 1 },
       },
+    });
+    await this.audit.record({
+      tenantId,
+      actor,
+      action: TRACK_ACTION.delete,
+      resourceType: TRACK_RESOURCE.target,
+      resourceId: existing.id,
+      before: trackPayload(`Target deleted for ${existing.metricCode}`, {
+        metricCode: existing.metricCode,
+        targetValue: Number(existing.targetValue),
+      }),
     });
     return { id: existing.id };
   }

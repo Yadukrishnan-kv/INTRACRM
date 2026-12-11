@@ -3,11 +3,16 @@ import { AuthUser } from '../../../common/auth/current-user.decorator';
 import { AppException } from '../../../common/exceptions/app.exception';
 import { ErrorCodes } from '../../../common/exceptions/error-codes';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { AuditWriter, trackPayload } from '../../audit/application/audit.writer';
+import { TRACK_ACTION, TRACK_RESOURCE } from '../../audit/domain/track-events';
 import { PushPlatform } from '../domain/notification-events';
 
 @Injectable()
 export class PushTokensService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditWriter,
+  ) {}
 
   async register(
     actor: AuthUser,
@@ -47,6 +52,16 @@ export class PushTokensService {
             lastSeenAt: now,
           },
         });
+    if (actor.tenantId) {
+      await this.audit.record({
+        tenantId: actor.tenantId,
+        actor,
+        action: TRACK_ACTION.create,
+        resourceType: TRACK_RESOURCE.notification,
+        resourceId: row.id,
+        after: trackPayload('Push device registered', { deviceId: row.deviceId, platform: row.platform }),
+      });
+    }
     return this.toView(row);
   }
 
@@ -63,6 +78,16 @@ export class PushTokensService {
       where: { id: row.id },
       data: { revokedAt: new Date() },
     });
+    if (actor.tenantId) {
+      await this.audit.record({
+        tenantId: actor.tenantId,
+        actor,
+        action: TRACK_ACTION.delete,
+        resourceType: TRACK_RESOURCE.notification,
+        resourceId: row.id,
+        before: trackPayload('Push device unregistered', { deviceId: row.deviceId, platform: row.platform }),
+      });
+    }
     return { revoked: true as const };
   }
 

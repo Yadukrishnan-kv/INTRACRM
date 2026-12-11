@@ -4,6 +4,8 @@ import { AuthUser } from '../../../common/auth/current-user.decorator';
 import { AppException } from '../../../common/exceptions/app.exception';
 import { ErrorCodes } from '../../../common/exceptions/error-codes';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { AuditWriter, trackPayload } from '../../audit/application/audit.writer';
+import { TRACK_ACTION, TRACK_RESOURCE } from '../../audit/domain/track-events';
 import { LeadCatalogService } from '../../crm-leads/application/lead-catalog.service';
 import { toMinorNumber } from '../../crm-leads/domain/lead-validation';
 import {
@@ -98,6 +100,7 @@ export class CatalogService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly defaults: LeadCatalogService,
+    private readonly audit: AuditWriter,
   ) {}
 
   async overview(actor: AuthUser) {
@@ -271,6 +274,14 @@ export class CatalogService {
         updatedBy: actor.userId,
       },
     });
+    await this.audit.record({
+      tenantId,
+      actor,
+      action: TRACK_ACTION.create,
+      resourceType: TRACK_RESOURCE.catalog,
+      resourceId: row.id,
+      after: trackPayload(`Warranty period '${row.name}' created`, { months: row.months }),
+    });
     return this.toPeriod(row);
   }
 
@@ -308,6 +319,14 @@ export class CatalogService {
         data: { warrantyMonths: months },
       });
     }
+    await this.audit.record({
+      tenantId,
+      actor,
+      action: TRACK_ACTION.update,
+      resourceType: TRACK_RESOURCE.catalog,
+      resourceId: row.id,
+      after: trackPayload(`Warranty period '${row.name}' updated`, { months: row.months }),
+    });
     return this.toPeriod(row);
   }
 
@@ -350,6 +369,14 @@ export class CatalogService {
         updatedBy: actor.userId,
       },
     });
+    await this.audit.record({
+      tenantId,
+      actor,
+      action: TRACK_ACTION.create,
+      resourceType: TRACK_RESOURCE.catalog,
+      resourceId: row.id,
+      after: trackPayload(`Tax '${row.name}' created`, { ratePercent: bpsToPercent(row.rateBps) }),
+    });
     return this.toTax(row);
   }
 
@@ -376,6 +403,14 @@ export class CatalogService {
         updatedBy: actor.userId,
         version: { increment: 1 },
       },
+    });
+    await this.audit.record({
+      tenantId,
+      actor,
+      action: TRACK_ACTION.update,
+      resourceType: TRACK_RESOURCE.catalog,
+      resourceId: row.id,
+      after: trackPayload(`Tax '${row.name}' updated`, { ratePercent: bpsToPercent(row.rateBps) }),
     });
     return this.toTax(row);
   }
@@ -408,6 +443,14 @@ export class CatalogService {
         isActive: false,
         version: { increment: 1 },
       },
+    });
+    await this.audit.record({
+      tenantId,
+      actor,
+      action: TRACK_ACTION.delete,
+      resourceType: TRACK_RESOURCE.catalog,
+      resourceId: current.id,
+      before: trackPayload(`Tax '${current.name}' deleted`, { code: current.code }),
     });
     return { deleted: true };
   }
@@ -496,6 +539,14 @@ export class CatalogService {
       },
       include: { parent: true },
     });
+    await this.audit.record({
+      tenantId,
+      actor,
+      action: TRACK_ACTION.create,
+      resourceType: TRACK_RESOURCE.catalog,
+      resourceId: row.id,
+      after: trackPayload(`Product category '${row.name}' created`, { code: row.code }),
+    });
     return this.toCategory(row);
   }
 
@@ -539,12 +590,20 @@ export class CatalogService {
       },
       include: { parent: true },
     });
+    await this.audit.record({
+      tenantId,
+      actor,
+      action: TRACK_ACTION.update,
+      resourceType: TRACK_RESOURCE.catalog,
+      resourceId: row.id,
+      after: trackPayload(`Product category '${row.name}' updated`, { code: row.code }),
+    });
     return this.toCategory(row);
   }
 
   async deleteCategory(actor: AuthUser, id: string) {
     const tenantId = this.requireTenant(actor);
-    await this.requireCategory(tenantId, id);
+    const current = await this.requireCategory(tenantId, id);
     const [products, children] = await Promise.all([
       this.prisma.product.count({ where: { tenantId, categoryId: id, deletedAt: null } }),
       this.prisma.productCategory.count({ where: { tenantId, parentId: id, deletedAt: null } }),
@@ -558,6 +617,14 @@ export class CatalogService {
     await this.prisma.productCategory.update({
       where: { id },
       data: { deletedAt: new Date(), deletedBy: actor.userId, isActive: false, version: { increment: 1 } },
+    });
+    await this.audit.record({
+      tenantId,
+      actor,
+      action: TRACK_ACTION.delete,
+      resourceType: TRACK_RESOURCE.catalog,
+      resourceId: id,
+      before: trackPayload(`Product category '${current.name}' deleted`, { code: current.code }),
     });
     return { deleted: true };
   }
@@ -600,6 +667,14 @@ export class CatalogService {
         updatedBy: actor.userId,
       },
       include: { category: true, warrantyPeriod: true },
+    });
+    await this.audit.record({
+      tenantId,
+      actor,
+      action: TRACK_ACTION.create,
+      resourceType: TRACK_RESOURCE.catalog,
+      resourceId: row.id,
+      after: trackPayload(`Product '${row.name}' created`, { sku: row.sku }),
     });
     return this.toProduct(row);
   }
@@ -649,6 +724,14 @@ export class CatalogService {
       },
       include: { category: true, warrantyPeriod: true },
     });
+    await this.audit.record({
+      tenantId,
+      actor,
+      action: TRACK_ACTION.update,
+      resourceType: TRACK_RESOURCE.catalog,
+      resourceId: row.id,
+      after: trackPayload(`Product '${row.name}' updated`, { sku: row.sku }),
+    });
     return this.toProduct(row);
   }
 
@@ -676,6 +759,14 @@ export class CatalogService {
     await this.prisma.product.update({
       where: { id },
       data: { deletedAt: new Date(), deletedBy: actor.userId, isActive: false, version: { increment: 1 } },
+    });
+    await this.audit.record({
+      tenantId,
+      actor,
+      action: TRACK_ACTION.delete,
+      resourceType: TRACK_RESOURCE.catalog,
+      resourceId: current.id,
+      before: trackPayload(`Product '${current.name}' deleted`, { sku: current.sku }),
     });
     return { deleted: true };
   }
@@ -715,6 +806,14 @@ export class CatalogService {
         createdBy: actor.userId,
         updatedBy: actor.userId,
       },
+    });
+    await this.audit.record({
+      tenantId,
+      actor,
+      action: TRACK_ACTION.create,
+      resourceType: TRACK_RESOURCE.catalog,
+      resourceId: row.id,
+      after: trackPayload(`Lead status '${row.name}' created`, { code: row.code }),
     });
     return this.toStatus(row);
   }
@@ -756,6 +855,14 @@ export class CatalogService {
         version: { increment: 1 },
       },
     });
+    await this.audit.record({
+      tenantId,
+      actor,
+      action: TRACK_ACTION.update,
+      resourceType: TRACK_RESOURCE.catalog,
+      resourceId: row.id,
+      after: trackPayload(`Lead status '${row.name}' updated`, { code: row.code }),
+    });
     return this.toStatus(row);
   }
 
@@ -780,6 +887,14 @@ export class CatalogService {
     await this.prisma.pipelineStage.update({
       where: { id },
       data: { deletedAt: new Date(), deletedBy: actor.userId, version: { increment: 1 } },
+    });
+    await this.audit.record({
+      tenantId,
+      actor,
+      action: TRACK_ACTION.delete,
+      resourceType: TRACK_RESOURCE.catalog,
+      resourceId: current.id,
+      before: trackPayload(`Lead status '${current.name}' deleted`, { code: current.code }),
     });
     return { deleted: true };
   }
@@ -824,6 +939,14 @@ export class CatalogService {
         updatedBy: actor.userId,
       },
     });
+    await this.audit.record({
+      tenantId,
+      actor,
+      action: TRACK_ACTION.create,
+      resourceType: TRACK_RESOURCE.catalog,
+      resourceId: row.id,
+      after: trackPayload(`${this.namedLabel(model)} '${row.name}' created`, { code: row.code }),
+    });
     return this.toNamed(row);
   }
 
@@ -863,6 +986,14 @@ export class CatalogService {
         data: { quality: code },
       });
     }
+    await this.audit.record({
+      tenantId,
+      actor,
+      action: TRACK_ACTION.update,
+      resourceType: TRACK_RESOURCE.catalog,
+      resourceId: row.id,
+      after: trackPayload(`${this.namedLabel(model)} '${row.name}' updated`, { code: row.code }),
+    });
     return this.toNamed(row);
   }
 
@@ -895,7 +1026,30 @@ export class CatalogService {
         version: { increment: 1 },
       },
     });
+    await this.audit.record({
+      tenantId,
+      actor,
+      action: TRACK_ACTION.delete,
+      resourceType: TRACK_RESOURCE.catalog,
+      resourceId: current.id,
+      before: trackPayload(`${this.namedLabel(model)} '${current.name}' deleted`, { code: current.code }),
+    });
     return { deleted: true };
+  }
+
+  private namedLabel(
+    model: 'leadSource' | 'leadCategory' | 'leadQualityOption' | 'warrantyPeriod',
+  ): string {
+    switch (model) {
+      case 'leadSource':
+        return 'Source';
+      case 'leadCategory':
+        return 'Lead category';
+      case 'leadQualityOption':
+        return 'Lead quality';
+      case 'warrantyPeriod':
+        return 'Warranty period';
+    }
   }
 
   private named(

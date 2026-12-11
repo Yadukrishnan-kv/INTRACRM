@@ -115,6 +115,11 @@ export async function logout(): Promise<void> {
   }
 }
 
+/** Fire-and-forget: feeds the Activity log's page-view trail, must never affect navigation. */
+export function recordPageView(path: string, label?: string): void {
+  request('/activity/page-view', { method: 'POST', body: { path, label } }).catch(() => undefined);
+}
+
 export const api = {
   me: () => request<Me>('/me').then((r) => r.data),
   kpis: () => request<DashboardKpis>('/dashboard/kpis').then((r) => r.data),

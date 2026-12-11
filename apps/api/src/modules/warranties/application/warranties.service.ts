@@ -15,6 +15,8 @@ import { wholeQuantity } from '../../../common/whole-quantity';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { TIMELINE_EVENT } from '../../activities/domain/timeline-events';
 import { TimelineWriter } from '../../activities/application/timeline.writer';
+import { AuditWriter, trackPayload } from '../../audit/application/audit.writer';
+import { TRACK_ACTION, TRACK_RESOURCE } from '../../audit/domain/track-events';
 import { formatYmd } from '../../tasks/domain/zoned-day';
 import { dateToYmd, ymdToUtcDate } from '../../targets/domain/target-period';
 import { summarizeWarranties } from '../domain/warranty-report';
@@ -65,6 +67,7 @@ export class WarrantiesService {
     private readonly prisma: PrismaService,
     private readonly timeline: TimelineWriter,
     private readonly config: ConfigService<AppConfig, true>,
+    private readonly audit: AuditWriter,
   ) {}
 
   async catalog(actor: AuthUser) {
@@ -238,6 +241,20 @@ export class WarrantiesService {
           tx,
         );
       }
+      await this.audit.record(
+        {
+          tenantId,
+          actor,
+          action: TRACK_ACTION.create,
+          resourceType: TRACK_RESOURCE.warranty,
+          resourceId: card.id,
+          after: trackPayload(`Warranty ${cardNumber} created`, {
+            cardNumber,
+            status: card.status,
+          }),
+        },
+        tx,
+      );
       return card.id;
     });
     return this.get(actor, created);
@@ -309,6 +326,26 @@ export class WarrantiesService {
           });
         }
       }
+      await this.audit.record(
+        {
+          tenantId,
+          actor,
+          action: TRACK_ACTION.update,
+          resourceType: TRACK_RESOURCE.warranty,
+          resourceId: card.id,
+          before: trackPayload(`Warranty ${card.cardNumber} before update`, {
+            cardNumber: card.cardNumber,
+            warrantyStartOn: dateToYmd(card.warrantyStartOn),
+            warrantyEndOn: dateToYmd(card.warrantyEndOn),
+          }),
+          after: trackPayload(`Warranty ${card.cardNumber} updated`, {
+            cardNumber: card.cardNumber,
+            warrantyStartOn: start,
+            warrantyEndOn: end,
+          }),
+        },
+        tx,
+      );
     });
     return this.get(actor, warrantyId);
   }
@@ -328,13 +365,33 @@ export class WarrantiesService {
         code: ErrorCodes.CONFLICT,
       });
     }
-    await this.prisma.warrantyCard.update({
-      where: { id: card.id },
-      data: {
-        status: dto.status,
-        updatedBy: actor.userId,
-        version: { increment: 1 },
-      },
+    await this.prisma.$transaction(async (tx) => {
+      await tx.warrantyCard.update({
+        where: { id: card.id },
+        data: {
+          status: dto.status,
+          updatedBy: actor.userId,
+          version: { increment: 1 },
+        },
+      });
+      await this.audit.record(
+        {
+          tenantId,
+          actor,
+          action: TRACK_ACTION.statusChange,
+          resourceType: TRACK_RESOURCE.warranty,
+          resourceId: card.id,
+          before: trackPayload(`Warranty ${card.cardNumber} was ${from}`, {
+            cardNumber: card.cardNumber,
+            status: from,
+          }),
+          after: trackPayload(`Warranty ${card.cardNumber} changed to ${dto.status}`, {
+            cardNumber: card.cardNumber,
+            status: dto.status,
+          }),
+        },
+        tx,
+      );
     });
     return this.get(actor, warrantyId);
   }

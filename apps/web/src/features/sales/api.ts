@@ -17,6 +17,20 @@ import type {
 
 const PAGE = 20;
 
+/** Field-visibility options for the quotation/invoice PDF download. */
+export type QuotationPdfOptions = {
+  hideDpMargin?: boolean;
+  hideProfit?: boolean;
+};
+
+function toPdfQuery(options?: QuotationPdfOptions): Record<string, string> | undefined {
+  if (!options) return undefined;
+  const query: Record<string, string> = {};
+  if (options.hideDpMargin) query.hideDpMargin = 'true';
+  if (options.hideProfit) query.hideProfit = 'true';
+  return query;
+}
+
 export type QuotationListQuery = {
   status?: string;
   leadId?: string;
@@ -45,9 +59,10 @@ export const salesApi = {
         bucket: query.bucket,
       },
     }),
-  quotationPdf: (id: string, quotationNumber: string) => downloadFile(`/quotations/${id}/pdf`, `${quotationNumber}.pdf`),
-  invoicePdf: (quotationId: string, invoiceNumber: string) =>
-    downloadFile(`/quotations/${quotationId}/invoice-pdf`, `${invoiceNumber}.pdf`),
+  quotationPdf: (id: string, quotationNumber: string, options?: QuotationPdfOptions) =>
+    downloadFile(`/quotations/${id}/pdf`, `${quotationNumber}.pdf`, toPdfQuery(options)),
+  invoicePdf: (quotationId: string, invoiceNumber: string, options?: QuotationPdfOptions) =>
+    downloadFile(`/quotations/${quotationId}/invoice-pdf`, `${invoiceNumber}.pdf`, toPdfQuery(options)),
   quotationSettings: () => request<QuotationSettings>('/quotations/settings').then((r) => r.data),
   updateQuotationSettings: (body: Partial<QuotationSettings>) =>
     request<QuotationSettings>('/quotations/settings', { method: 'PATCH', body }).then((r) => r.data),

@@ -10,12 +10,17 @@ import {
   encodeCursor,
 } from '../../../common/pagination/cursor-page';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { AuditWriter, trackPayload } from '../../audit/application/audit.writer';
+import { TRACK_ACTION, TRACK_RESOURCE } from '../../audit/domain/track-events';
 import { NOTIFICATION_CATALOG } from '../domain/notification-events';
 import { UpdateNotificationPreferenceRequest } from '../interface/http/dto/notification.dto';
 
 @Injectable()
 export class NotificationsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditWriter,
+  ) {}
 
   catalog() {
     return {
@@ -149,6 +154,16 @@ export class NotificationsService {
           },
         });
     const entry = NOTIFICATION_CATALOG.find((item) => item.code === row.eventType);
+    if (actor.tenantId) {
+      await this.audit.record({
+        tenantId: actor.tenantId,
+        actor,
+        action: TRACK_ACTION.update,
+        resourceType: TRACK_RESOURCE.notification,
+        resourceId: actor.userId,
+        after: trackPayload('Notification preferences updated', { eventType: row.eventType }),
+      });
+    }
     return {
       eventType: row.eventType,
       name: entry?.name ?? row.eventType,

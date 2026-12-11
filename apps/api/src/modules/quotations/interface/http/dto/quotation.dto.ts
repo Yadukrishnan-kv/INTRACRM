@@ -482,6 +482,27 @@ export class ScheduleQuotationFollowUpRequest {
   version?: number;
 }
 
+const toOptionalBoolean = ({ value }: { value: unknown }) => {
+  if (value === true || value === 'true' || value === 1 || value === '1') return true;
+  if (value === false || value === 'false' || value === 0 || value === '0') return false;
+  return undefined;
+};
+
+/** Field-visibility options for the quotation/invoice PDF download. */
+export class QuotationPdfQuery {
+  @ApiPropertyOptional({ description: 'Omit Opening/DP Unit Price/DP Total/Margin %/Margin columns' })
+  @IsOptional()
+  @Transform(toOptionalBoolean)
+  @IsBoolean()
+  hideDpMargin?: boolean;
+
+  @ApiPropertyOptional({ description: 'Omit the "PROFIT AFTER DISCOUNT" box' })
+  @IsOptional()
+  @Transform(toOptionalBoolean)
+  @IsBoolean()
+  hideProfit?: boolean;
+}
+
 export class ChangeQuotationStatusRequest {
   @ApiProperty({ enum: QUOTATION_STATUSES })
   @IsIn([...QUOTATION_STATUSES])

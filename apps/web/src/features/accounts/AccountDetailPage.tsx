@@ -7,7 +7,7 @@ import { Badge, EmptyState, ErrorState, PageHeader, Spinner } from '../../compon
 import { formatDate, formatMoney, humanize } from '../../lib/format';
 import { accountsApi, accountsKeys } from './api';
 import { RecordPaymentModal } from './RecordPaymentModal';
-import { PAYMENT_METHOD_LABELS } from './types';
+import { PAYMENT_METHOD_LABELS, type AccountPayment } from './types';
 
 function paymentStatusTone(status: string): string | undefined {
   if (status === 'paid') return 'success';
@@ -20,6 +20,7 @@ export function AccountDetailPage() {
   const { invoiceId = '' } = useParams();
   const { can } = useAuth();
   const [modalOpen, setModalOpen] = useState(false);
+  const [editingPayment, setEditingPayment] = useState<AccountPayment | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
 
   const query = useQuery({ queryKey: accountsKeys.detail(invoiceId), queryFn: () => accountsApi.detail(invoiceId) });
@@ -132,6 +133,11 @@ export function AccountDetailPage() {
                     >
                       {downloadingId === p.id ? 'Downloading…' : 'Download receipt'}
                     </button>
+                    {can(P.billingPaymentRecord) && p.provider === 'manual' ? (
+                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditingPayment(p)}>
+                        Edit
+                      </button>
+                    ) : null}
                   </div>
                 </li>
               ))}
@@ -146,6 +152,15 @@ export function AccountDetailPage() {
           balanceMinor={d.invoice.balanceMinor}
           currency={d.invoice.currency}
           onClose={() => setModalOpen(false)}
+        />
+      ) : null}
+      {editingPayment ? (
+        <RecordPaymentModal
+          invoiceId={invoiceId}
+          balanceMinor={d.invoice.balanceMinor}
+          currency={d.invoice.currency}
+          payment={editingPayment}
+          onClose={() => setEditingPayment(null)}
         />
       ) : null}
     </>

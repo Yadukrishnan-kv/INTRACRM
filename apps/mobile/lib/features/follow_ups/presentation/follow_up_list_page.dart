@@ -5,11 +5,14 @@ import 'package:go_router/go_router.dart';
 import '../../../core/error/result.dart';
 import '../../../design_system/components/app_async_body.dart';
 import '../../../design_system/components/app_scaffold.dart';
+import '../../../design_system/components/premium_ui.dart';
+import '../../../design_system/tokens/app_palette.dart';
 import '../../../design_system/tokens/app_spacing.dart';
 import '../../../features/auth/application/auth_controller.dart';
 import '../../../l10n/app_strings.dart';
 import '../../../router/app_routes.dart';
 import '../../leads/domain/lead.dart';
+import '../../staff/domain/staff_models.dart';
 import '../application/follow_up_providers.dart';
 import '../domain/follow_up_dashboard.dart';
 import 'follow_up_widgets.dart';
@@ -41,6 +44,10 @@ class FollowUpListPage extends ConsumerWidget {
           : null,
       body: Column(
         children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.md, 0),
+            child: _StaffSelector(),
+          ),
           if (board != null)
             Padding(
               padding: const EdgeInsets.fromLTRB(
@@ -256,6 +263,81 @@ class _GapList extends StatelessWidget {
       },
     );
   }
+}
+
+/// "All staff" / one staff member, shared by the bucket counts and the list
+/// below. Only a manager can look at someone else's pending items; everyone
+/// else simply sees their own and needs no picker.
+class _StaffSelector extends ConsumerWidget {
+  const _StaffSelector();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final canPick = ref.watch(authControllerProvider).user?.canManageUsers == true;
+    if (!canPick) {
+      return const SizedBox.shrink();
+    }
+    final selectedId = ref.watch(followUpStaffFilterProvider);
+    final options =
+        ref.watch(followUpOwnerOptionsProvider).asData?.value ?? const <StaffMember>[];
+    final selectedName = selectedId == null
+        ? AppStrings.allUsers
+        : options
+                .where((member) => member.id == selectedId)
+                .map((member) => member.fullName)
+                .firstOrNull ??
+            AppStrings.allUsers;
+
+    return SectionCard(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      child: ListTile(
+        contentPadding: EdgeInsets.zero,
+        dense: true,
+        leading: const Icon(Icons.person_outline),
+        title: Text(selectedName, style: const TextStyle(fontWeight: FontWeight.w600)),
+        subtitle: Text(
+          AppStrings.tapToSelectUsers,
+          style: TextStyle(fontSize: 11, color: context.palette.muted),
+        ),
+        trailing: const Icon(Icons.arrow_drop_down),
+        onTap: () async {
+          final picked = await showModalBottomSheet<_StaffChoice>(
+            context: context,
+            showDragHandle: true,
+            builder: (sheetContext) => SafeArea(
+              child: ListView(
+                shrinkWrap: true,
+                children: [
+                  ListTile(
+                    leading: const Icon(Icons.groups_outlined),
+                    title: const Text(AppStrings.allUsers),
+                    onTap: () => Navigator.pop(sheetContext, const _StaffChoice(null)),
+                  ),
+                  for (final member in options)
+                    ListTile(
+                      leading: InitialsAvatar(name: member.fullName, size: 32),
+                      title: Text(member.fullName),
+                      subtitle: member.designation == null ? null : Text(member.designation!),
+                      onTap: () => Navigator.pop(sheetContext, _StaffChoice(member.id)),
+                    ),
+                ],
+              ),
+            ),
+          );
+          if (picked != null) {
+            ref.read(followUpStaffFilterProvider.notifier).state = picked.membershipId;
+          }
+        },
+      ),
+    );
+  }
+}
+
+/// Wrapper so "All staff" (a null id) is distinguishable from a dismissed sheet.
+class _StaffChoice {
+  const _StaffChoice(this.membershipId);
+
+  final String? membershipId;
 }
 
 class _FollowUpTile extends StatelessWidget {

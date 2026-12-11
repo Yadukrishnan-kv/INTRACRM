@@ -45,6 +45,11 @@ class FollowUpListFilter {
   final String? bucket;
 }
 
+/// Which staff member's follow-ups to show — shared between the list and its
+/// bucket-count dashboard so picking a name in one updates the other.
+/// Only a manager can set this; everyone else always sees their own.
+final followUpStaffFilterProvider = StateProvider<String?>((ref) => null);
+
 final followUpListProvider =
     AsyncNotifierProvider<FollowUpListController, Result<FollowUpPage>>(
       FollowUpListController.new,
@@ -58,6 +63,7 @@ class FollowUpListController extends AsyncNotifier<Result<FollowUpPage>> {
 
   @override
   Future<Result<FollowUpPage>> build() {
+    ref.watch(followUpStaffFilterProvider);
     return _load();
   }
 
@@ -105,6 +111,7 @@ class FollowUpListController extends AsyncNotifier<Result<FollowUpPage>> {
       status: _filter.bucket != null || _filter.overdue ? null : _filter.status,
       type: _filter.type,
       overdue: _filter.bucket == null && _filter.overdue ? true : null,
+      assignedToMembershipId: ref.read(followUpStaffFilterProvider),
     );
     return switch (result) {
       Success(:final value) => Success(
@@ -123,6 +130,7 @@ final followUpDashboardProvider =
 class FollowUpDashboardController extends AsyncNotifier<Result<FollowUpDashboard>> {
   @override
   Future<Result<FollowUpDashboard>> build() {
+    ref.watch(followUpStaffFilterProvider);
     return _load();
   }
 
@@ -132,7 +140,9 @@ class FollowUpDashboardController extends AsyncNotifier<Result<FollowUpDashboard
   }
 
   Future<Result<FollowUpDashboard>> _load() async {
-    final result = await ref.read(followUpApiProvider).dashboard();
+    final result = await ref.read(
+      followUpApiProvider,
+    ).dashboard(assignedToMembershipId: ref.read(followUpStaffFilterProvider));
     return switch (result) {
       Success(:final value) => Success(value.data),
       Err(:final failure) => Err(failure),

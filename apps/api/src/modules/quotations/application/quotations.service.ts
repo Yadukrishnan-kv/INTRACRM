@@ -19,6 +19,8 @@ import { AuditWriter, trackPayload } from '../../audit/application/audit.writer'
 import { TRACK_ACTION, TRACK_RESOURCE } from '../../audit/domain/track-events';
 import { PipelineService } from '../../pipeline/application/pipeline.service';
 import { BillingService } from '../../billing/application/billing.service';
+import { OrdersService } from '../../orders/application/orders.service';
+import type { PaymentsReportQuery } from '../../billing/interface/http/dto/billing.dto';
 import { QuotationFollowUpService } from './quotation-follow-up.service';
 import { formatYmd, startOfNextZonedDay } from '../../tasks/domain/zoned-day';
 import { summarizeQuotations } from '../domain/quotation-report';
@@ -61,6 +63,7 @@ import {
   QuotationChargeInput,
   QuotationItemInput,
   QuotationListQuery,
+  QuotationPdfQuery as QuotationPdfOptions,
   QuotationReportQuery,
   SalesReportQuery,
   ScheduleQuotationFollowUpRequest,
@@ -100,6 +103,7 @@ export class QuotationsService {
     private readonly audit: AuditWriter,
     private readonly billing: BillingService,
     private readonly pipeline: PipelineService,
+    private readonly orders: OrdersService,
   ) {}
 
   async catalog(actor: AuthUser) {
@@ -502,7 +506,7 @@ export class QuotationsService {
     return this.get(actor, quotation.id);
   }
 
-  async pdf(actor: AuthUser, quotationId: string) {
+  async pdf(actor: AuthUser, quotationId: string, options?: QuotationPdfOptions) {
     const tenantId = this.requireTenant(actor);
     const row = await this.requireQuotation(tenantId, quotationId);
     if (!canDownloadQuotationPdf(row.status)) {
@@ -525,12 +529,14 @@ export class QuotationsService {
       quotation: view,
       customerPhone: lead?.primaryPhone ?? null,
       location: lead?.city ?? null,
+      ...(options?.hideDpMargin !== undefined ? { hideDpMargin: options.hideDpMargin } : {}),
+      ...(options?.hideProfit !== undefined ? { hideProfit: options.hideProfit } : {}),
     });
     return { buffer, filename: `${row.quotationNumber}-R${row.revision}.pdf` };
   }
 
   /** "Convert to Invoice" download — same document as the quotation PDF, headed as an invoice. */
-  async invoicePdf(actor: AuthUser, quotationId: string) {
+  async invoicePdf(actor: AuthUser, quotationId: string, options?: QuotationPdfOptions) {
     const tenantId = this.requireTenant(actor);
     const row = await this.requireQuotation(tenantId, quotationId);
     const invoice = await this.prisma.billingInvoice.findFirst({
@@ -564,6 +570,8 @@ export class QuotationsService {
       location: lead?.city ?? null,
       documentLabel: 'INVOICE',
       documentNumberLabel: 'INVOICE NO.',
+      ...(options?.hideDpMargin !== undefined ? { hideDpMargin: options.hideDpMargin } : {}),
+      ...(options?.hideProfit !== undefined ? { hideProfit: options.hideProfit } : {}),
     });
     return { buffer, filename: `${invoice.invoiceNumber}.pdf` };
   }
@@ -586,6 +594,11 @@ export class QuotationsService {
       validUntilOn: quotation.validUntilOn,
       expectedCloseOn: dto.expectedCloseOn ?? quotation.expectedCloseOn,
     });
+    // Whoever actually sends a draft to the customer becomes its owner, so sales
+    // achievement/target credit follows the person who closed it — not whoever
+    // originally drafted it (e.g. an Admin handing off to a Salesperson).
+    const claimsOwnership =
+      Boolean(actor.membershipId) && actor.membershipId !== quotation.assignedToMembershipId;
     await this.prisma.$transaction(async (tx) => {
       await tx.quotation.update({
         where: { id: quotation.id },
@@ -598,6 +611,7 @@ export class QuotationsService {
             : (quotation.nextFollowUpAt ?? schedule.nextFollowUpAt),
           remindAt: quotation.remindAt ?? schedule.remindAt,
           expectedCloseOn: quotation.expectedCloseOn ?? dateFromYmd(schedule.expectedCloseOn),
+          ...(claimsOwnership ? { assignedToMembershipId: actor.membershipId } : {}),
           updatedBy: actor.userId,
           version: { increment: 1 },
         },
@@ -629,6 +643,23 @@ export class QuotationsService {
         },
         tx,
       );
+      if (claimsOwnership) {
+        await this.audit.record(
+          {
+            tenantId,
+            actor,
+            action: TRACK_ACTION.assign,
+            resourceType: TRACK_RESOURCE.quotation,
+            resourceId: quotation.id,
+            after: trackPayload('Quotation claimed by sender', {
+              number: quotation.quotationNumber,
+              from: quotation.assignedToMembershipId,
+              to: actor.membershipId,
+            }),
+          },
+          tx,
+        );
+      }
       await this.pipeline.syncFromQuotation(tx, actor, {
         tenantId,
         leadId: quotation.leadId,
@@ -723,6 +754,8 @@ export class QuotationsService {
     });
     if (dto.status === 'won') {
       await this.billing.syncWonQuotation(actor, quotation.id);
+      // Best-effort: a hiccup here must never roll back the Won status itself.
+      await this.orders.ensureForWonQuotation(actor, quotation.id).catch(() => undefined);
     }
     return this.get(actor, quotation.id);
   }
@@ -965,6 +998,12 @@ export class QuotationsService {
         };
       }),
     );
+  }
+
+  /** Delegates to BillingService; kept here (rather than imported directly by the
+   * reporting module) since QuotationsService already holds a safe reference to it. */
+  paymentsReport(actor: AuthUser, query: PaymentsReportQuery) {
+    return this.billing.paymentsReport(actor, query);
   }
 
   private async hydrateItems(

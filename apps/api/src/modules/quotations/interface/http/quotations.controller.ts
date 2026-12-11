@@ -10,6 +10,7 @@ import {
   ChangeQuotationStatusRequest,
   CreateQuotationRequest,
   QuotationListQuery,
+  QuotationPdfQuery,
   ScheduleQuotationFollowUpRequest,
   SendQuotationBody,
   UpdateQuotationRequest,
@@ -87,9 +88,10 @@ export class QuotationsController {
   async pdf(
     @CurrentUser() actor: AuthUser,
     @Param('quotationId', ParseUUIDPipe) quotationId: string,
+    @Query() query: QuotationPdfQuery,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const { buffer, filename } = await this.quotations.pdf(actor, quotationId);
+    const { buffer, filename } = await this.quotations.pdf(actor, quotationId, query);
     res.set({
       'Content-Type': 'application/pdf',
       'Content-Disposition': `attachment; filename="${filename}"`,
@@ -102,9 +104,10 @@ export class QuotationsController {
   async invoicePdf(
     @CurrentUser() actor: AuthUser,
     @Param('quotationId', ParseUUIDPipe) quotationId: string,
+    @Query() query: QuotationPdfQuery,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const { buffer, filename } = await this.quotations.invoicePdf(actor, quotationId);
+    const { buffer, filename } = await this.quotations.invoicePdf(actor, quotationId, query);
     res.set({
       'Content-Type': 'application/pdf',
       'Content-Disposition': `attachment; filename="${filename}"`,

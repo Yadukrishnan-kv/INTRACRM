@@ -5,6 +5,8 @@ import { ErrorCodes } from '../../../common/exceptions/error-codes';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { TIMELINE_EVENT } from '../../activities/domain/timeline-events';
 import { TimelineWriter } from '../../activities/application/timeline.writer';
+import { AuditWriter, trackPayload } from '../../audit/application/audit.writer';
+import { TRACK_ACTION, TRACK_RESOURCE } from '../../audit/domain/track-events';
 import {
   applyPaymentBalance,
   BILLING_DIRECTION,
@@ -24,6 +26,7 @@ export class InvoiceSyncService {
     private readonly gateway: BillingGateway,
     private readonly customers: CustomerSyncService,
     private readonly timeline: TimelineWriter,
+    private readonly audit: AuditWriter,
   ) {}
 
   async syncQuotation(actor: AuthUser, quotationId: string, options?: { quiet?: boolean }) {
@@ -153,6 +156,20 @@ export class InvoiceSyncService {
         metadata: { provider: row.provider, externalId: row.externalId, paymentStatus: row.paymentStatus },
       });
     }
+    await this.audit.record({
+      tenantId,
+      actor,
+      action: TRACK_ACTION.update,
+      resourceType: TRACK_RESOURCE.billingInvoice,
+      resourceId: row.id,
+      after: trackPayload(`Invoice ${row.invoiceNumber} synced`, {
+        quotationId: quotation.id,
+        provider: row.provider,
+        totalMinor: Number(row.totalMinor),
+        balanceMinor: Number(row.balanceMinor),
+        paymentStatus: row.paymentStatus,
+      }),
+    });
     return this.toView(row);
   }
 

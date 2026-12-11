@@ -43,8 +43,10 @@ final routePermissions = <RoutePermission>[
   RoutePermission(AppRoutes.staffFunnelReport, (u) => u.canReadStaffDashboard),
   RoutePermission(AppRoutes.funnelReport, (u) => u.canReadDashboard),
   RoutePermission(AppRoutes.trackReport, (u) => u.canReadAudit),
+  RoutePermission(AppRoutes.activityLog, (u) => u.canReadAudit),
   RoutePermission(AppRoutes.warrantyReport, (u) => u.canReadWarranty),
   RoutePermission(AppRoutes.incentiveReport, (u) => u.canReadIncentive),
+  RoutePermission(AppRoutes.accountsPaymentReport, (u) => u.canReadBilling),
 
   // Feature areas
   RoutePermission(AppRoutes.incentivePlanCreate, (u) => u.canManageIncentive),
@@ -57,6 +59,7 @@ final routePermissions = <RoutePermission>[
   // this list can only prefix-match static segments — not the dynamic
   // `:invoiceId` that sits before it in the path.
   RoutePermission(AppRoutes.accounts, (u) => u.canReadBilling),
+  RoutePermission(AppRoutes.orders, (u) => u.canReadBilling),
   RoutePermission(AppRoutes.warranties, (u) => u.canReadWarranty),
   RoutePermission(AppRoutes.siteVisitCreate, (u) => u.canCreateSiteVisit),
   RoutePermission(AppRoutes.siteVisits, (u) => u.canReadSiteVisit),

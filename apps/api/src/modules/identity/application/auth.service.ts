@@ -15,6 +15,8 @@ import { TokenHasher } from '../infrastructure/token.hasher';
 import { RbacService } from './rbac.service';
 import { SessionRevocationService } from './session-revocation.service';
 import { PushTokensService } from '../../notifications/application/push-tokens.service';
+import { AuditWriter, trackPayload } from '../../audit/application/audit.writer';
+import { TRACK_ACTION, TRACK_RESOURCE } from '../../audit/domain/track-events';
 import {
   ChangePasswordRequest,
   ForgotPasswordRequest,
@@ -82,6 +84,7 @@ export class AuthService {
     private readonly rbac: RbacService,
     private readonly pushTokens: PushTokensService,
     private readonly sessions: SessionRevocationService,
+    private readonly audit: AuditWriter,
   ) {}
 
   async login(dto: LoginRequest, meta: RequestMeta): Promise<AuthTokensResponse> {
@@ -210,6 +213,16 @@ export class AuthService {
       deviceId: dto.deviceId,
       ...(dto.deviceName ? { deviceName: dto.deviceName } : {}),
     });
+    await this.audit
+      .record({
+        tenantId,
+        actor: { userId: user.id, sessionId: issued.sessionId, tenantId },
+        action: TRACK_ACTION.login,
+        resourceType: TRACK_RESOURCE.session,
+        resourceId: issued.sessionId,
+        after: trackPayload('Signed in', { email: dto.email }),
+      })
+      .catch(() => undefined);
     return issued;
   }
 
@@ -333,11 +346,30 @@ export class AuthService {
       });
       if (row && row.userId === actor.userId) {
         await this.revokeFamily(row.familyId);
+        await this.recordLogout(actor);
         return { revoked: true };
       }
     }
     await this.revokeSessionById(actor.sessionId);
+    await this.recordLogout(actor);
     return { revoked: true };
+  }
+
+  /** Best-effort: a logging failure must never prevent the session from actually ending. */
+  private async recordLogout(actor: AuthUser): Promise<void> {
+    if (!actor.tenantId) {
+      return;
+    }
+    await this.audit
+      .record({
+        tenantId: actor.tenantId,
+        actor,
+        action: TRACK_ACTION.logout,
+        resourceType: TRACK_RESOURCE.session,
+        resourceId: actor.sessionId,
+        after: trackPayload('Signed out'),
+      })
+      .catch(() => undefined);
   }
 
   async forgotPassword(

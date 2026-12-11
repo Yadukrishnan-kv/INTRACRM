@@ -5,6 +5,8 @@ import { AppException } from '../../../common/exceptions/app.exception';
 import { ErrorCodes } from '../../../common/exceptions/error-codes';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { TIMELINE_EVENT } from '../../activities/domain/timeline-events';
+import { AuditWriter, trackPayload } from '../../audit/application/audit.writer';
+import { TRACK_ACTION, TRACK_RESOURCE } from '../../audit/domain/track-events';
 import { parseLeadPhone } from '../../crm-leads/domain/lead-validation';
 import {
   assertMessageBody,
@@ -40,6 +42,7 @@ export class CommsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly gateway: CommsGateway,
+    private readonly audit: AuditWriter,
   ) {}
 
   capabilities() {
@@ -89,6 +92,14 @@ export class CommsService {
         updatedBy: actor.userId,
       },
     });
+    await this.audit.record({
+      tenantId,
+      actor,
+      action: TRACK_ACTION.create,
+      resourceType: TRACK_RESOURCE.commsTemplate,
+      resourceId: row.id,
+      after: trackPayload(`Template ${row.name} created`, { channel: row.channel, code: row.code }),
+    });
     return { id: row.id, channel: row.channel, code: row.code, name: row.name, body: row.body };
   }
 
@@ -110,6 +121,14 @@ export class CommsService {
         version: { increment: 1 },
       },
     });
+    await this.audit.record({
+      tenantId,
+      actor,
+      action: TRACK_ACTION.update,
+      resourceType: TRACK_RESOURCE.commsTemplate,
+      resourceId: row.id,
+      after: trackPayload(`Template ${row.name} updated`, { channel: row.channel, code: row.code }),
+    });
     return { id: row.id, channel: row.channel, code: row.code, name: row.name, body: row.body };
   }
 
@@ -124,6 +143,14 @@ export class CommsService {
     await this.prisma.messageTemplate.update({
       where: { id },
       data: { deletedAt: new Date(), deletedBy: actor.userId, isActive: false, version: { increment: 1 } },
+    });
+    await this.audit.record({
+      tenantId,
+      actor,
+      action: TRACK_ACTION.delete,
+      resourceType: TRACK_RESOURCE.commsTemplate,
+      resourceId: current.id,
+      before: trackPayload(`Template ${current.name} deleted`, { channel: current.channel, code: current.code }),
     });
     return { deleted: true };
   }

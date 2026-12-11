@@ -3,6 +3,8 @@ import { AuthUser } from '../../../common/auth/current-user.decorator';
 import { AppException } from '../../../common/exceptions/app.exception';
 import { ErrorCodes } from '../../../common/exceptions/error-codes';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { AuditWriter, trackPayload } from '../../audit/application/audit.writer';
+import { TRACK_ACTION, TRACK_RESOURCE } from '../../audit/domain/track-events';
 import {
   CreateTeamRequest,
   ReplaceTeamMembersRequest,
@@ -26,7 +28,10 @@ export type TeamView = {
 
 @Injectable()
 export class TeamService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditWriter,
+  ) {}
 
   async list(tenantId: string): Promise<TeamView[]> {
     const rows = await this.prisma.team.findMany({
@@ -69,6 +74,14 @@ export class TeamService {
         members: { include: { membership: { include: { user: true } } } },
       },
     });
+    await this.audit.record({
+      tenantId,
+      actor,
+      action: TRACK_ACTION.create,
+      resourceType: TRACK_RESOURCE.team,
+      resourceId: created.id,
+      after: trackPayload(`Team ${created.name} created`, { code: created.code }),
+    });
     return this.toView(created);
   }
 
@@ -92,6 +105,18 @@ export class TeamService {
         members: { include: { membership: { include: { user: true } } } },
       },
     });
+    await this.audit.record({
+      tenantId,
+      actor,
+      action: TRACK_ACTION.update,
+      resourceType: TRACK_RESOURCE.team,
+      resourceId: team.id,
+      before: trackPayload(`Team ${team.name}`, { name: team.name, isActive: team.isActive }),
+      after: trackPayload(`Team ${updated.name} updated`, {
+        name: updated.name,
+        isActive: updated.isActive,
+      }),
+    });
     return this.toView(updated);
   }
 
@@ -113,6 +138,17 @@ export class TeamService {
           version: { increment: 1 },
         },
       });
+      await this.audit.record(
+        {
+          tenantId,
+          actor,
+          action: TRACK_ACTION.delete,
+          resourceType: TRACK_RESOURCE.team,
+          resourceId: team.id,
+          before: trackPayload(`Team ${team.name} deleted`, { code: team.code }),
+        },
+        tx,
+      );
     });
     return { deleted: true };
   }
@@ -162,6 +198,19 @@ export class TeamService {
           data: { teamId: team.id, updatedBy: actor.userId, version: { increment: 1 } },
         });
       }
+      await this.audit.record(
+        {
+          tenantId,
+          actor,
+          action: TRACK_ACTION.assign,
+          resourceType: TRACK_RESOURCE.team,
+          resourceId: team.id,
+          after: trackPayload(`Members updated for team ${team.name}`, {
+            membershipIds: uniqueIds,
+          }),
+        },
+        tx,
+      );
     });
     return this.get(tenantId, team.id);
   }

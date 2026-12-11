@@ -7,10 +7,11 @@ import { FormError, FormGrid, TextArea, TextField } from '../../components/form'
 import { EmptyState, ErrorState, Spinner } from '../../components/ui';
 import { formatMoney } from '../../lib/format';
 import { useApiMutation } from '../../lib/hooks';
-import { salesApi } from './api';
+import { salesApi, type QuotationPdfOptions } from './api';
 import { salesKeys } from './keys';
 import { LeadPicker, LeadSummary } from './LeadPicker';
 import { QuotationPreview } from './QuotationPreview';
+import { QuotationPdfOptionsModal } from './QuotationPdfOptionsModal';
 import { QuotationsHeader } from './QuotationsHeader';
 import {
   bpsToPct,
@@ -188,7 +189,9 @@ function QuotationForm({
       existing ? salesApi.updateQuotation(existing.id, { ...body, leadId: undefined, version: existing.version }) : salesApi.createQuotation(body),
     {
       success: existing ? (isDraft(existing) ? 'Quotation updated' : `Revision ${existing.revision + 1} saved`) : 'Draft quotation saved',
-      invalidate: [salesKeys.quotationsAll],
+      // Reassigning here changes who gets sales-achievement credit, so every
+      // achievement-derived screen (dashboard, performance, targets) refreshes too.
+      invalidate: [salesKeys.quotationsAll, ['dashboard'], ['performance'], ['targets'], ['analytics']],
       onSuccess: (q) => navigate(`/quotations/${q.id}`, { replace: true }),
     },
   );
@@ -202,7 +205,7 @@ function QuotationForm({
     },
     {
       success: 'Quotation saved and sent',
-      invalidate: [salesKeys.quotationsAll],
+      invalidate: [salesKeys.quotationsAll, ['dashboard'], ['performance'], ['targets'], ['analytics']],
       onSuccess: (q) => navigate(`/quotations/${q.id}`, { replace: true }),
     },
   );
@@ -306,6 +309,18 @@ function QuotationForm({
   const busy = save.isPending || saveAndSend.isPending;
   const canDownloadPdf = !!existing && canDownloadQuotationPdf(existing);
   const pdfTitle = !existing ? 'Save the quotation first' : canDownloadPdf ? undefined : 'Available while the quotation is in draft, or once it is approved';
+  const [pdfOptionsOpen, setPdfOptionsOpen] = useState(false);
+  const [pdfDownloading, setPdfDownloading] = useState(false);
+  const downloadPdfWithOptions = async (options: QuotationPdfOptions) => {
+    if (!existing) return;
+    setPdfDownloading(true);
+    try {
+      await salesApi.quotationPdf(existing.id, existing.quotationNumber, options);
+      setPdfOptionsOpen(false);
+    } finally {
+      setPdfDownloading(false);
+    }
+  };
   const shareWhatsApp = () => {
     if (!existing || !canDownloadQuotationPdf(existing)) return;
     void salesApi.quotationPdf(existing.id, existing.quotationNumber);
@@ -699,7 +714,7 @@ function QuotationForm({
           <button type="button" className="btn btn-ghost" onClick={() => document.getElementById('quote-preview')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
             👁 Preview
           </button>
-          <button type="button" className="btn btn-ghost" disabled={!canDownloadPdf} title={pdfTitle} onClick={() => existing && void salesApi.quotationPdf(existing.id, existing.quotationNumber)}>
+          <button type="button" className="btn btn-ghost" disabled={!canDownloadPdf} title={pdfTitle} onClick={() => setPdfOptionsOpen(true)}>
             ⬇ Download PDF
           </button>
           <button type="button" className="btn btn-whatsapp" disabled={!canDownloadPdf} title={pdfTitle} onClick={shareWhatsApp}>
@@ -747,6 +762,12 @@ function QuotationForm({
         </div>
       </div>
       </div>
+      <QuotationPdfOptionsModal
+        open={pdfOptionsOpen}
+        onClose={() => setPdfOptionsOpen(false)}
+        onDownload={downloadPdfWithOptions}
+        busy={pdfDownloading}
+      />
     </>
   );
 }

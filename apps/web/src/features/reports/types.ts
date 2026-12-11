@@ -401,6 +401,19 @@ export type IncentiveReport = {
   items: IncentivePayout[];
 };
 
+export type AccountsPaymentReport = {
+  generatedAt: string;
+  totals: {
+    count: number;
+    amountMinor: number;
+    averageMinor: number | null;
+  };
+  byMethod: { method: string; count: number; amountMinor: number }[];
+  byInvoiceStatus: { status: string; count: number; amountMinor: number }[];
+  byAssignee: { membershipId: string | null; name: string | null; count: number; amountMinor: number }[];
+  byMonth: { month: string; count: number; amountMinor: number }[];
+};
+
 export type ReportLookups = {
   staff: { id: string; fullName: string; designation: string | null }[];
   pipelines: { id: string; name: string; isDefault: boolean }[];

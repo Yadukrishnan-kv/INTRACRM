@@ -4,6 +4,8 @@ import { AuthUser } from '../../../common/auth/current-user.decorator';
 import { AppException } from '../../../common/exceptions/app.exception';
 import { ErrorCodes } from '../../../common/exceptions/error-codes';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { AuditWriter, trackPayload } from '../../audit/application/audit.writer';
+import { TRACK_ACTION, TRACK_RESOURCE } from '../../audit/domain/track-events';
 import { PERMISSION } from '../../identity/domain/system-roles';
 import { AttendanceSettings, parseAttendanceSettings } from '../domain/attendance-settings';
 import {
@@ -44,7 +46,10 @@ export type AttendanceDayView = {
 
 @Injectable()
 export class AttendanceService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditWriter,
+  ) {}
 
   async today(actor: AuthUser) {
     const tenantId = this.requireTenant(actor);
@@ -99,6 +104,14 @@ export class AttendanceService {
         settings: { ...all, attendance: next } as unknown as Prisma.InputJsonValue,
         updatedBy: actor.userId,
       },
+    });
+    await this.audit.record({
+      tenantId,
+      actor,
+      action: TRACK_ACTION.update,
+      resourceType: TRACK_RESOURCE.attendance,
+      resourceId: tenantId,
+      after: trackPayload('Attendance settings updated'),
     });
     return next;
   }

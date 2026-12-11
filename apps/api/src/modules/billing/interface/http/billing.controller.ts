@@ -1,11 +1,11 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query, Res, StreamableFile } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query, Res, StreamableFile } from '@nestjs/common';
 import type { Response } from 'express';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AuthUser, CurrentUser } from '../../../../common/auth/current-user.decorator';
 import { RequirePermissions } from '../../../../common/auth/require-permissions.decorator';
 import { PERMISSION } from '../../../identity/domain/system-roles';
 import { BillingService } from '../../application/billing.service';
-import { InvoiceListQuery, RecordPaymentRequest } from './dto/billing.dto';
+import { InvoiceListQuery, PaymentListQuery, RecordPaymentRequest, UpdatePaymentRequest } from './dto/billing.dto';
 
 @ApiTags('billing')
 @ApiBearerAuth()
@@ -69,6 +69,22 @@ export class BillingController {
     @Body() dto: RecordPaymentRequest,
   ) {
     return this.billing.recordPayment(actor, invoiceId, dto);
+  }
+
+  @Get('billing/payments')
+  @RequirePermissions(PERMISSION.billingRead)
+  listPayments(@CurrentUser() actor: AuthUser, @Query() query: PaymentListQuery) {
+    return this.billing.listPayments(actor, query);
+  }
+
+  @Patch('billing/payments/:paymentId')
+  @RequirePermissions(PERMISSION.billingPaymentRecord)
+  updatePayment(
+    @CurrentUser() actor: AuthUser,
+    @Param('paymentId', ParseUUIDPipe) paymentId: string,
+    @Body() dto: UpdatePaymentRequest,
+  ) {
+    return this.billing.updatePayment(actor, paymentId, dto);
   }
 
   @Get('billing/payments/:paymentId/receipt-pdf')

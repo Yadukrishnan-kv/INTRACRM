@@ -43,6 +43,7 @@ import { SyncModule } from './modules/sync/sync.module';
 import { CatalogModule } from './modules/catalog/catalog.module';
 import { CommsModule } from './modules/comms/comms.module';
 import { BillingModule } from './modules/billing/billing.module';
+import { OrdersModule } from './modules/orders/orders.module';
 import { SiteVisitsModule } from './modules/site-visits/site-visits.module';
 import { AttendanceModule } from './modules/attendance/attendance.module';
 import { TasksModule } from './modules/tasks/tasks.module';
@@ -86,6 +87,7 @@ import { PrismaModule } from './prisma/prisma.module';
     CatalogModule,
     CommsModule,
     BillingModule,
+    OrdersModule,
     RealtimeModule,
     ReportingModule,
     AuditModule,

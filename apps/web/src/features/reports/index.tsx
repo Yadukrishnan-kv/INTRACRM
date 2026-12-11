@@ -1,6 +1,6 @@
 import { P } from '../../auth/permissions';
 import { guarded, type FeatureModule } from '../types';
-import { FollowUpReportPage, LeadReportPage, QuotationReportPage, SalesReportPage } from './CrmReports';
+import { AccountsPaymentReportPage, FollowUpReportPage, LeadReportPage, QuotationReportPage, SalesReportPage } from './CrmReports';
 import { FunnelReportPage, IncentiveReportPage, PerformanceReportPage, PipelineAnalyticsPage, TargetReportPage } from './InsightReports';
 import { AttendanceReportPage, SiteVisitReportPage, StaffReportPage, TrackReportPage, WarrantyReportPage } from './OpsReports';
 import { ReportsHubPage } from './ReportsHubPage';
@@ -15,6 +15,7 @@ export const reportsModule: FeatureModule = {
     { path: 'reports/follow-ups', element: guarded([P.followUpRead], <FollowUpReportPage />) },
     { path: 'reports/quotations', element: guarded([P.quotationRead], <QuotationReportPage />) },
     { path: 'reports/sales', element: guarded([P.quotationRead], <SalesReportPage />) },
+    { path: 'reports/accounts-payments', element: guarded([P.billingRead], <AccountsPaymentReportPage />) },
     { path: 'reports/warranties', element: guarded([P.warrantyRead], <WarrantyReportPage />) },
     { path: 'reports/site-visits', element: guarded([P.siteVisitRead], <SiteVisitReportPage />) },
     { path: 'reports/attendance', element: guarded([P.attendanceRead], <AttendanceReportPage />) },

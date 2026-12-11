@@ -9,6 +9,7 @@ abstract class FollowUpRepository {
     String? type,
     String? leadId,
     bool? overdue,
+    String? assignedToMembershipId,
   });
 
   Future<Result<LeadFollowUp>> getById(String id);

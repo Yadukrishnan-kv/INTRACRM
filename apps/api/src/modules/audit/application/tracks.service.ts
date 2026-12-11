@@ -13,7 +13,9 @@ import { PrismaService } from '../../../prisma/prisma.service';
 import {
   labelForTrackAction,
   summarizeTracks,
+  TRACK_ACTION,
   TRACK_CATALOG,
+  TRACK_RESOURCES,
   type TrackAction,
   type TrackResource,
 } from '../domain/track-events';
@@ -34,6 +36,7 @@ export class TracksService {
         name: entry.name,
         description: entry.description,
       })),
+      resources: TRACK_RESOURCES,
     };
   }
 
@@ -41,6 +44,9 @@ export class TracksService {
     const tenantId = this.requireTenant(actor);
     const limit = query.limit ?? DEFAULT_PAGE_LIMIT;
     const where = this.where(tenantId, query);
+    if (query.actorId) {
+      where.actorId = query.actorId;
+    }
     if (query.cursor) {
       try {
         const cursor = decodeCursor(query.cursor);
@@ -84,8 +90,14 @@ export class TracksService {
 
   async report(actor: AuthUser, query: TrackReportQuery) {
     const tenantId = this.requireTenant(actor);
+    const where = this.where(tenantId, query);
+    if (!query.action) {
+      // The business-activity report predates page views/logout; keep its volume-dominant
+      // noise out unless a caller explicitly asks for it via the action filter.
+      where.action = { notIn: [TRACK_ACTION.view, TRACK_ACTION.login, TRACK_ACTION.logout] };
+    }
     const rows = await this.prisma.auditLog.findMany({
-      where: this.where(tenantId, query),
+      where,
       include: { actor: { select: { id: true, fullName: true } } },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: 5000,
@@ -99,6 +111,16 @@ export class TracksService {
         createdAt: row.createdAt,
       })),
     );
+  }
+
+  /** Tenant-scoped hard delete — a row belonging to another tenant can never be targeted,
+   * even if its id were guessed, since the where clause always includes tenantId. */
+  async bulkDelete(actor: AuthUser, ids: string[]) {
+    const tenantId = this.requireTenant(actor);
+    const result = await this.prisma.auditLog.deleteMany({
+      where: { id: { in: ids }, tenantId },
+    });
+    return { deleted: result.count };
   }
 
   private where(

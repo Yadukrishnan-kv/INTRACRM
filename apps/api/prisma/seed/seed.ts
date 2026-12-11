@@ -27,6 +27,7 @@ async function main(): Promise<void> {
   });
 
   await ensureDeletePermissions();
+  await ensureAuditManagePermission();
 
   const tenant = await ensureTenant();
   const admin = await ensureAdminUser();
@@ -68,6 +69,29 @@ async function ensureDeletePermissions(): Promise<void> {
         create: { roleId: role.id, permissionId: row.id },
       });
     }
+  }
+}
+
+/**
+ * Mirrors prisma/rbac-audit-manage-permission.sql: bulk-delete on the activity
+ * log, granted only to Founder and Admin (unlike the delete permissions above,
+ * Business Manager does not receive this one).
+ */
+async function ensureAuditManagePermission(): Promise<void> {
+  const permission = await prisma.permission.upsert({
+    where: { code: 'audit:manage' },
+    update: {},
+    create: { code: 'audit:manage', resource: 'audit', action: 'manage', description: 'Bulk-delete activity log entries' },
+  });
+  const roles = await prisma.role.findMany({
+    where: { code: { in: ['tenant.founder', 'tenant.admin'] }, tenantId: null, deletedAt: null },
+  });
+  for (const role of roles) {
+    await prisma.rolePermission.upsert({
+      where: { roleId_permissionId: { roleId: role.id, permissionId: permission.id } },
+      update: {},
+      create: { roleId: role.id, permissionId: permission.id },
+    });
   }
 }
 

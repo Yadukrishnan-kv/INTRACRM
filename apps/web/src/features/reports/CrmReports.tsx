@@ -1,7 +1,7 @@
-// Lead, follow-up, quotation and sales reports (mobile lib/features/reports + quotations).
+// Lead, follow-up, quotation, sales and accounts payment reports (mobile lib/features/reports + quotations).
 import { Badge } from '../../components/ui';
 import { formatBps, formatCount, formatMoney, humanize } from '../../lib/format';
-import type { FollowUpReport, LeadReport, QuotationReport, SalesReport } from './types';
+import type { AccountsPaymentReport, FollowUpReport, LeadReport, QuotationReport, SalesReport } from './types';
 import {
   BreakdownTable,
   DateRangeFilter,
@@ -333,6 +333,81 @@ export function SalesReportPage() {
                 { header: 'Month', cell: (x) => x.month },
                 { header: 'Deals', cell: (x) => formatCount(x.deals), num: true },
                 { header: 'Revenue', cell: (x) => formatMoney(x.revenueMinor), num: true },
+              ]}
+            />
+          ) : null}
+        </>
+      )}
+    </ReportPage>
+  );
+}
+
+export function AccountsPaymentReportPage() {
+  const filters = useReportFilters('instant', []);
+  const result = useReport<AccountsPaymentReport>('/reports/accounts-payments', filters.query);
+  return (
+    <ReportPage
+      title="Accounts payment report"
+      result={result}
+      rangeFilters={filters}
+      filters={
+        <FilterBar filters={filters}>
+          <DateRangeFilter filters={filters} />
+        </FilterBar>
+      }
+    >
+      {(r) => (
+        <>
+          <MetricGrid
+            items={[
+              { label: 'Payments', value: formatCount(r.totals.count) },
+              { label: 'Total collected', value: formatMoney(r.totals.amountMinor), tone: 'success' },
+              { label: 'Average payment', value: formatMoney(r.totals.averageMinor) },
+            ]}
+          />
+          <BreakdownTable
+            title="By method"
+            rows={r.byMethod}
+            rowKey={(x) => x.method}
+            bar={(x) => x.amountMinor}
+            columns={[
+              { header: 'Method', cell: (x) => humanize(x.method) },
+              { header: 'Payments', cell: (x) => formatCount(x.count), num: true },
+              { header: 'Amount', cell: (x) => formatMoney(x.amountMinor), num: true },
+            ]}
+          />
+          <BreakdownTable
+            title="By invoice status"
+            rows={r.byInvoiceStatus}
+            rowKey={(x) => x.status}
+            bar={(x) => x.amountMinor}
+            columns={[
+              { header: 'Status', cell: (x) => <Badge value={x.status} /> },
+              { header: 'Payments', cell: (x) => formatCount(x.count), num: true },
+              { header: 'Amount', cell: (x) => formatMoney(x.amountMinor), num: true },
+            ]}
+          />
+          <BreakdownTable
+            title="By assignee"
+            rows={r.byAssignee}
+            rowKey={(x, i) => x.membershipId ?? `none-${i}`}
+            bar={(x) => x.amountMinor}
+            columns={[
+              { header: 'Assignee', cell: (x) => x.name ?? 'Unassigned' },
+              { header: 'Payments', cell: (x) => formatCount(x.count), num: true },
+              { header: 'Amount', cell: (x) => formatMoney(x.amountMinor), num: true },
+            ]}
+          />
+          {r.byMonth.length ? (
+            <BreakdownTable
+              title="By month"
+              rows={r.byMonth}
+              rowKey={(x) => x.month}
+              bar={(x) => x.amountMinor}
+              columns={[
+                { header: 'Month', cell: (x) => x.month },
+                { header: 'Payments', cell: (x) => formatCount(x.count), num: true },
+                { header: 'Amount', cell: (x) => formatMoney(x.amountMinor), num: true },
               ]}
             />
           ) : null}

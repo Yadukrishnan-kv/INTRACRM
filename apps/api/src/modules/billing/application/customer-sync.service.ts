@@ -5,6 +5,8 @@ import { ErrorCodes } from '../../../common/exceptions/error-codes';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { TIMELINE_EVENT } from '../../activities/domain/timeline-events';
 import { TimelineWriter } from '../../activities/application/timeline.writer';
+import { AuditWriter, trackPayload } from '../../audit/application/audit.writer';
+import { TRACK_ACTION, TRACK_RESOURCE } from '../../audit/domain/track-events';
 import {
   BILLING_DIRECTION,
   BILLING_RESOURCE,
@@ -20,6 +22,7 @@ export class CustomerSyncService {
     private readonly prisma: PrismaService,
     private readonly gateway: BillingGateway,
     private readonly timeline: TimelineWriter,
+    private readonly audit: AuditWriter,
   ) {}
 
   async syncLead(actor: AuthUser, leadId: string, options?: { quiet?: boolean }) {
@@ -122,6 +125,19 @@ export class CustomerSyncService {
         metadata: { provider: row.provider, externalId: row.externalId },
       });
     }
+    await this.audit.record({
+      tenantId,
+      actor,
+      action: TRACK_ACTION.update,
+      resourceType: TRACK_RESOURCE.billingCustomer,
+      resourceId: row.id,
+      after: trackPayload(`Billing customer synced: ${row.displayName}`, {
+        leadId: lead.id,
+        provider: row.provider,
+        externalId: row.externalId,
+        syncStatus: row.syncStatus,
+      }),
+    });
     return this.toView(row);
   }
 

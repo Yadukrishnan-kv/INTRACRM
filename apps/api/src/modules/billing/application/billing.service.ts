@@ -6,13 +6,20 @@ import { ErrorCodes } from '../../../common/exceptions/error-codes';
 import { PinoLogger } from '../../../common/logging/pino-logger';
 import { buildPageMeta, decodeCursor, DEFAULT_PAGE_LIMIT, encodeCursor } from '../../../common/pagination/cursor-page';
 import { PrismaService } from '../../../prisma/prisma.service';
-import { InvoiceListQuery, RecordPaymentRequest } from '../interface/http/dto/billing.dto';
+import {
+  InvoiceListQuery,
+  PaymentListQuery,
+  PaymentsReportQuery,
+  RecordPaymentRequest,
+  UpdatePaymentRequest,
+} from '../interface/http/dto/billing.dto';
 import {
   BILLING_WEBHOOK_EVENT,
   BillingWebhookEvent,
   PaymentDraft,
   verifyHmacSha256,
 } from '../domain/billing';
+import { summarizePayments } from '../domain/payment-report';
 import { BillingGateway } from './billing.gateway';
 import { CustomerSyncService } from './customer-sync.service';
 import { InvoiceSyncService } from './invoice-sync.service';
@@ -31,6 +38,24 @@ const accountListInclude = {
 } satisfies Prisma.BillingInvoiceInclude;
 
 type AccountListRow = Prisma.BillingInvoiceGetPayload<{ include: typeof accountListInclude }>;
+
+const paymentListInclude = {
+  invoice: {
+    select: {
+      invoiceNumber: true,
+      paymentStatus: true,
+      quotation: {
+        select: {
+          quotationNumber: true,
+          lead: { select: { customerName: true } },
+          assignee: { select: { user: { select: { fullName: true } } } },
+        },
+      },
+    },
+  },
+} satisfies Prisma.BillingPaymentInclude;
+
+type PaymentListRow = Prisma.BillingPaymentGetPayload<{ include: typeof paymentListInclude }>;
 
 @Injectable()
 export class BillingService {
@@ -95,6 +120,14 @@ export class BillingService {
     const where: Prisma.BillingInvoiceWhereInput = { tenantId, deletedAt: null };
     if (query.paymentStatus) {
       where.paymentStatus = query.paymentStatus;
+    }
+    const q = query.q?.trim();
+    if (q) {
+      where.OR = [
+        { invoiceNumber: { contains: q, mode: 'insensitive' } },
+        { quotation: { quotationNumber: { contains: q, mode: 'insensitive' } } },
+        { quotation: { lead: { customerName: { contains: q, mode: 'insensitive' } } } },
+      ];
     }
     if (query.cursor) {
       try {
@@ -179,8 +212,139 @@ export class BillingService {
     return result;
   }
 
+  async updatePayment(actor: AuthUser, paymentId: string, dto: UpdatePaymentRequest) {
+    return this.payments.updateManual(actor, paymentId, {
+      amountMinor: dto.amountMinor,
+      method: dto.method ?? null,
+      paidOn: dto.paidOn,
+      note: dto.note ?? null,
+      ...(dto.version !== undefined ? { version: dto.version } : {}),
+    });
+  }
+
   receiptPdf(actor: AuthUser, paymentId: string) {
     return this.receipts.build(actor, paymentId);
+  }
+
+  async paymentsReport(actor: AuthUser, query: PaymentsReportQuery) {
+    const tenantId = this.requireTenant(actor);
+    const where: Prisma.BillingPaymentWhereInput = { tenantId, deletedAt: null };
+    if (query.from || query.to) {
+      where.paidOn = {
+        ...(query.from ? { gte: new Date(query.from) } : {}),
+        ...(query.to ? { lt: new Date(query.to) } : {}),
+      };
+    }
+    const rows = await this.prisma.billingPayment.findMany({
+      where,
+      include: {
+        invoice: {
+          select: {
+            paymentStatus: true,
+            quotation: {
+              select: {
+                assignedToMembershipId: true,
+                assignee: { select: { user: { select: { fullName: true } } } },
+              },
+            },
+          },
+        },
+      },
+      orderBy: { paidOn: 'desc' },
+      take: 5000,
+    });
+    return {
+      generatedAt: new Date().toISOString(),
+      ...summarizePayments(
+        rows.map((row) => ({
+          amountMinor: Number(row.amountMinor),
+          method: row.method,
+          paidOn: row.paidOn.toISOString().slice(0, 10),
+          invoicePaymentStatus: row.invoice.paymentStatus,
+          assigneeMembershipId: row.invoice.quotation?.assignedToMembershipId ?? null,
+          assigneeName: row.invoice.quotation?.assignee?.user.fullName ?? null,
+        })),
+      ),
+    };
+  }
+
+  /** Payment history: every recorded payment, tenant-wide, newest first. */
+  async listPayments(actor: AuthUser, query: PaymentListQuery) {
+    const tenantId = this.requireTenant(actor);
+    const limit = query.limit ?? DEFAULT_PAGE_LIMIT;
+    const where: Prisma.BillingPaymentWhereInput = { tenantId, deletedAt: null };
+    if (query.method) {
+      where.method = query.method;
+    }
+    if (query.from || query.to) {
+      where.paidOn = {
+        ...(query.from ? { gte: new Date(query.from) } : {}),
+        ...(query.to ? { lt: new Date(query.to) } : {}),
+      };
+    }
+    const q = query.q?.trim();
+    if (q) {
+      where.OR = [
+        { externalId: { contains: q, mode: 'insensitive' } },
+        { invoice: { invoiceNumber: { contains: q, mode: 'insensitive' } } },
+        { invoice: { quotation: { quotationNumber: { contains: q, mode: 'insensitive' } } } },
+        { invoice: { quotation: { lead: { customerName: { contains: q, mode: 'insensitive' } } } } },
+      ];
+    }
+    if (query.cursor) {
+      try {
+        const cursor = decodeCursor(query.cursor);
+        const paidOn = cursor.paidOn;
+        const id = cursor.id;
+        if (!paidOn || !id) {
+          throw new Error('Invalid cursor');
+        }
+        where.AND = [
+          {
+            OR: [{ paidOn: { lt: new Date(paidOn) } }, { paidOn: new Date(paidOn), id: { lt: id } }],
+          },
+        ];
+      } catch {
+        throw new AppException(HttpStatus.BAD_REQUEST, 'Invalid cursor', { code: ErrorCodes.BAD_REQUEST });
+      }
+    }
+    const rows = await this.prisma.billingPayment.findMany({
+      where,
+      include: paymentListInclude,
+      orderBy: [{ paidOn: 'desc' }, { id: 'desc' }],
+      take: limit + 1,
+    });
+    const hasMore = rows.length > limit;
+    const pageRows = hasMore ? rows.slice(0, limit) : rows;
+    const last = pageRows[pageRows.length - 1];
+    return {
+      data: pageRows.map((row) => this.toPaymentRow(row)),
+      page: buildPageMeta({
+        limit,
+        hasMore,
+        nextCursor: hasMore && last ? encodeCursor({ paidOn: last.paidOn.toISOString(), id: last.id }) : null,
+      }),
+    };
+  }
+
+  private toPaymentRow(row: PaymentListRow) {
+    return {
+      id: row.id,
+      invoiceId: row.invoiceId,
+      invoiceNumber: row.invoice.invoiceNumber,
+      quotationNumber: row.invoice.quotation?.quotationNumber ?? null,
+      customerName: row.invoice.quotation?.lead?.customerName ?? null,
+      assigneeName: row.invoice.quotation?.assignee?.user.fullName ?? null,
+      invoicePaymentStatus: row.invoice.paymentStatus,
+      externalId: row.externalId,
+      amountMinor: Number(row.amountMinor),
+      currency: row.currency,
+      method: row.method,
+      status: row.status,
+      note: row.note,
+      paidOn: row.paidOn.toISOString().slice(0, 10),
+      receivedAt: row.receivedAt.toISOString(),
+    };
   }
 
   private toAccountRow(row: AccountListRow) {

@@ -219,6 +219,7 @@ describe('mutation coverage for large services', () => {
       audit as never,
       { syncWonQuotation: jest.fn() } as never,
       { syncFromQuotation: jest.fn().mockResolvedValue(null) } as never,
+      { ensureForWonQuotation: jest.fn() } as never,
     );
     await expect(
       quotations.create(user, {

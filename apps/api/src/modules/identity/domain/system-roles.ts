@@ -57,6 +57,7 @@ export const PERMISSION = {
   billingSync: 'billing:sync',
   billingPaymentRecord: 'billing:payment_record',
   auditRead: 'audit:read',
+  auditManage: 'audit:manage',
 } as const;
 
 export const ROLE_CODE_RULE = /^[a-z][a-z0-9_.]*$/;

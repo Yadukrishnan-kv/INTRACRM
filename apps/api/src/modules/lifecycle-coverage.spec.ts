@@ -259,6 +259,7 @@ describe('lifecycle coverage for remaining service paths', () => {
       audit as never,
       { syncWonQuotation: jest.fn() } as never,
       { syncFromQuotation: jest.fn().mockResolvedValue(null) } as never,
+      { ensureForWonQuotation: jest.fn() } as never,
     );
     (prisma.quotation.findFirst as jest.Mock).mockResolvedValue(quotationRow());
     await expect(

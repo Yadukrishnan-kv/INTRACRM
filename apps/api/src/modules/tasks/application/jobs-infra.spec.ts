@@ -74,7 +74,13 @@ describe('processors, schedulers, FCM, billing sync, files', () => {
       fetchPayments: jest.fn(),
     };
     const timeline = { record: jest.fn() };
-    const customers = new CustomerSyncService(prisma as never, gateway as never, timeline as never);
+    const audit = { record: jest.fn() };
+    const customers = new CustomerSyncService(
+      prisma as never,
+      gateway as never,
+      timeline as never,
+      audit as never,
+    );
     await expect(customers.syncLead(actor(), 'lead-1')).rejects.toMatchObject({ code: ErrorCodes.NOT_FOUND });
 
     const invoices = new InvoiceSyncService(
@@ -82,6 +88,7 @@ describe('processors, schedulers, FCM, billing sync, files', () => {
       gateway as never,
       customers,
       timeline as never,
+      audit as never,
     );
     await expect(invoices.syncQuotation(actor(), 'q-1')).rejects.toMatchObject({ code: ErrorCodes.NOT_FOUND });
 
@@ -90,6 +97,7 @@ describe('processors, schedulers, FCM, billing sync, files', () => {
       gateway as never,
       invoices,
       timeline as never,
+      audit as never,
     );
     await expect(payments.refreshInvoice(actor(), 'inv-1')).rejects.toMatchObject({ code: ErrorCodes.NOT_FOUND });
   });

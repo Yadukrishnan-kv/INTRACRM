@@ -3,11 +3,23 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/di/providers.dart';
 import '../../../core/error/result.dart';
 import '../../../core/network/api_envelope.dart';
+import '../../staff/application/staff_providers.dart';
+import '../../staff/domain/staff_models.dart';
 import '../data/quotation_api.dart';
 import '../domain/quotation.dart';
 
 final quotationApiProvider = Provider<QuotationApi>((ref) {
   return QuotationApi(ref.watch(apiClientProvider));
+});
+
+/// Active staff for the "Assigned to" picker; small and changes rarely, so
+/// kept alive for the session (same convention used by other staff pickers).
+final quotationStaffOptionsProvider = FutureProvider<List<StaffMember>>((ref) async {
+  final result = await ref.read(staffApiProvider).listStaff(status: 'active');
+  return switch (result) {
+    Success(:final value) => value.data,
+    Err() => const <StaffMember>[],
+  };
 });
 
 class QuotationPage {

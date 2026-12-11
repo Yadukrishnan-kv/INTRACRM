@@ -13,6 +13,8 @@ import {
 import { PrismaService } from '../../../prisma/prisma.service';
 import { TIMELINE_EVENT } from '../../activities/domain/timeline-events';
 import { TimelineWriter } from '../../activities/application/timeline.writer';
+import { AuditWriter, trackPayload } from '../../audit/application/audit.writer';
+import { TRACK_ACTION, TRACK_RESOURCE } from '../../audit/domain/track-events';
 import {
   canCancel,
   canCaptureField,
@@ -69,6 +71,7 @@ export class SiteVisitsService {
     private readonly prisma: PrismaService,
     private readonly timeline: TimelineWriter,
     private readonly files: LocalFileStore,
+    private readonly audit: AuditWriter,
   ) {}
 
   catalog() {
@@ -192,6 +195,17 @@ export class SiteVisitsService {
         },
         tx,
       );
+      await this.audit.record(
+        {
+          tenantId,
+          actor,
+          action: TRACK_ACTION.create,
+          resourceType: TRACK_RESOURCE.siteVisit,
+          resourceId: visit.id,
+          after: trackPayload('Site visit created'),
+        },
+        tx,
+      );
       return visit;
     });
     return this.get(actor, created.id);
@@ -222,6 +236,14 @@ export class SiteVisitsService {
         updatedBy: actor.userId,
         version: { increment: 1 },
       },
+    });
+    await this.audit.record({
+      tenantId,
+      actor,
+      action: TRACK_ACTION.update,
+      resourceType: TRACK_RESOURCE.siteVisit,
+      resourceId: updated.id,
+      after: trackPayload('Site visit updated'),
     });
     return this.get(actor, updated.id);
   }
@@ -261,6 +283,17 @@ export class SiteVisitsService {
         },
         tx,
       );
+      await this.audit.record(
+        {
+          tenantId,
+          actor,
+          action: TRACK_ACTION.statusChange,
+          resourceType: TRACK_RESOURCE.siteVisit,
+          resourceId: visit.id,
+          after: trackPayload('Site visit checked in'),
+        },
+        tx,
+      );
     });
     return this.get(actor, visit.id);
   }
@@ -290,6 +323,14 @@ export class SiteVisitsService {
         version: { increment: 1 },
       },
     });
+    await this.audit.record({
+      tenantId,
+      actor,
+      action: TRACK_ACTION.statusChange,
+      resourceType: TRACK_RESOURCE.siteVisit,
+      resourceId: visit.id,
+      after: trackPayload('Site visit checked out'),
+    });
     return this.get(actor, visit.id);
   }
 
@@ -298,7 +339,8 @@ export class SiteVisitsService {
     visitId: string,
     dto: SiteVisitNotesRequest,
   ): Promise<SiteVisitView> {
-    const visit = await this.requireVisit(this.requireTenant(actor), visitId);
+    const tenantId = this.requireTenant(actor);
+    const visit = await this.requireVisit(tenantId, visitId);
     if (!canCaptureField(visit.status)) {
       throw new AppException(HttpStatus.CONFLICT, 'Notes can only be updated on an open visit', {
         code: ErrorCodes.CONFLICT,
@@ -313,6 +355,14 @@ export class SiteVisitsService {
         version: { increment: 1 },
       },
     });
+    await this.audit.record({
+      tenantId,
+      actor,
+      action: TRACK_ACTION.update,
+      resourceType: TRACK_RESOURCE.siteVisit,
+      resourceId: visit.id,
+      after: trackPayload('Site visit notes updated'),
+    });
     return this.get(actor, visit.id);
   }
 
@@ -321,7 +371,8 @@ export class SiteVisitsService {
     visitId: string,
     dto: SiteVisitFeedbackRequest,
   ): Promise<SiteVisitView> {
-    const visit = await this.requireVisit(this.requireTenant(actor), visitId);
+    const tenantId = this.requireTenant(actor);
+    const visit = await this.requireVisit(tenantId, visitId);
     if (!canCaptureField(visit.status)) {
       throw new AppException(HttpStatus.CONFLICT, 'Feedback can only be captured on an open visit', {
         code: ErrorCodes.CONFLICT,
@@ -340,6 +391,14 @@ export class SiteVisitsService {
         updatedBy: actor.userId,
         version: { increment: 1 },
       },
+    });
+    await this.audit.record({
+      tenantId,
+      actor,
+      action: TRACK_ACTION.update,
+      resourceType: TRACK_RESOURCE.siteVisit,
+      resourceId: visit.id,
+      after: trackPayload('Site visit feedback saved'),
     });
     return this.get(actor, visit.id);
   }
@@ -409,6 +468,17 @@ export class SiteVisitsService {
         },
         tx,
       );
+      await this.audit.record(
+        {
+          tenantId,
+          actor,
+          action: TRACK_ACTION.statusChange,
+          resourceType: TRACK_RESOURCE.siteVisit,
+          resourceId: visit.id,
+          after: trackPayload('Site visit completed'),
+        },
+        tx,
+      );
     });
     return this.get(actor, visit.id);
   }
@@ -444,6 +514,17 @@ export class SiteVisitsService {
         },
         tx,
       );
+      await this.audit.record(
+        {
+          tenantId,
+          actor,
+          action: TRACK_ACTION.statusChange,
+          resourceType: TRACK_RESOURCE.siteVisit,
+          resourceId: visit.id,
+          after: trackPayload('Site visit cancelled'),
+        },
+        tx,
+      );
     });
     return this.get(actor, visit.id);
   }
@@ -469,6 +550,14 @@ export class SiteVisitsService {
         updatedBy: actor.userId,
         version: { increment: 1 },
       },
+    });
+    await this.audit.record({
+      tenantId,
+      actor,
+      action: TRACK_ACTION.statusChange,
+      resourceType: TRACK_RESOURCE.siteVisit,
+      resourceId: visit.id,
+      after: trackPayload('Site visit marked no-show'),
     });
     return this.get(actor, visit.id);
   }
@@ -546,6 +635,17 @@ export class SiteVisitsService {
           where: { id: visit.id },
           data: { updatedBy: actor.userId, version: { increment: 1 } },
         });
+        await this.audit.record(
+          {
+            tenantId,
+            actor,
+            action: TRACK_ACTION.create,
+            resourceType: TRACK_RESOURCE.siteVisit,
+            resourceId: visit.id,
+            after: trackPayload('Site visit photo added'),
+          },
+          tx,
+        );
       });
     } catch (error) {
       await this.files.remove(saved.storageKey);
@@ -604,6 +704,17 @@ export class SiteVisitsService {
         where: { id: visit.id },
         data: { updatedBy: actor.userId, version: { increment: 1 } },
       });
+      await this.audit.record(
+        {
+          tenantId,
+          actor,
+          action: TRACK_ACTION.delete,
+          resourceType: TRACK_RESOURCE.siteVisit,
+          resourceId: visit.id,
+          before: trackPayload('Site visit photo deleted'),
+        },
+        tx,
+      );
     });
     return this.get(actor, visit.id);
   }

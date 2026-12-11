@@ -89,7 +89,7 @@ describe('application services coverage', () => {
   });
 
   it('covers notifications, search, tracks, sync, and writers', async () => {
-    const notifications = new NotificationsService(prisma as never);
+    const notifications = new NotificationsService(prisma as never, new AuditWriter(prisma as never));
     expect(notifications.catalog().events.length).toBeGreaterThan(0);
     await expect(notifications.list(user, {})).resolves.toMatchObject({ data: [] });
     await expect(notifications.listPreferences(user)).resolves.toMatchObject({
@@ -122,7 +122,7 @@ describe('application services coverage', () => {
       } as never),
     ).resolves.toBeDefined();
 
-    const push = new PushTokensService(prisma as never);
+    const push = new PushTokensService(prisma as never, new AuditWriter(prisma as never));
     await push.register(user, { deviceId: 'dev-1', platform: 'android', token: 'tok' } as never);
     (prisma.devicePushToken.findFirst as jest.Mock).mockResolvedValue({ id: 'tok-1' });
     await push.revokeDevice(user, 'dev-1');
@@ -194,6 +194,7 @@ describe('application services coverage', () => {
       { record: jest.fn() } as never,
       { syncWonQuotation: jest.fn() } as never,
       { syncFromQuotation: jest.fn().mockResolvedValue(null) } as never,
+      { ensureForWonQuotation: jest.fn() } as never,
     );
     await expect(quotations.catalog(user)).resolves.toMatchObject({ products: [] });
     await expect(quotations.list(user, {})).resolves.toMatchObject({ data: [] });

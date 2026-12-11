@@ -6,6 +6,7 @@ import { ActivitiesModule } from '../activities/activities.module';
 import { AuditModule } from '../audit/audit.module';
 import { BillingModule } from '../billing/billing.module';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { OrdersModule } from '../orders/orders.module';
 import { PipelineModule } from '../pipeline/pipeline.module';
 import { QuotationFollowUpProcessor } from './application/quotation-follow-up.processor';
 import { QuotationFollowUpScheduler } from './application/quotation-follow-up.scheduler';
@@ -20,6 +21,7 @@ import { QuotationsController } from './interface/http/quotations.controller';
     AuditModule,
     BillingModule,
     NotificationsModule,
+    OrdersModule,
     PipelineModule,
     JobsModule,
     BullModule.registerQueue({ name: QueueNames.quotationFollowUpEngine }),

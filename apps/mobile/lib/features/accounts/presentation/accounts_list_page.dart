@@ -18,18 +18,50 @@ const List<(String?, String)> _filters = [
   ('overdue', 'Overdue'),
 ];
 
-class AccountsListPage extends ConsumerWidget {
+class AccountsListPage extends ConsumerStatefulWidget {
   const AccountsListPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AccountsListPage> createState() => _AccountsListPageState();
+}
+
+class _AccountsListPageState extends ConsumerState<AccountsListPage> {
+  final _search = TextEditingController();
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final asyncPage = ref.watch(accountListProvider);
     final paymentStatus = ref.watch(accountListProvider.notifier).paymentStatus;
 
     return AppScaffold(
       title: 'Accounts',
+      actions: [
+        IconButton(
+          icon: const Icon(Icons.receipt_long_outlined),
+          tooltip: 'Payment history',
+          onPressed: () => context.push(AppRoutes.paymentHistory),
+        ),
+      ],
       body: Column(
         children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.md, 0),
+            child: TextField(
+              controller: _search,
+              decoration: const InputDecoration(
+                hintText: 'Search by invoice or customer',
+                prefixIcon: Icon(Icons.search),
+                isDense: true,
+              ),
+              onChanged: (value) => ref.read(accountListProvider.notifier).setQuery(value),
+            ),
+          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.md, 0),
             child: Wrap(

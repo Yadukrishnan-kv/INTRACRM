@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
 import { AppConfig } from '../../common/config/configuration';
+import { AuditModule } from '../audit/audit.module';
 import { AuthService } from './application/auth.service';
 import { RbacService } from './application/rbac.service';
 import { SessionRevocationService } from './application/session-revocation.service';
@@ -16,6 +17,7 @@ import { NotificationsModule } from '../notifications/notifications.module';
 
 @Module({
   imports: [
+    AuditModule,
     NotificationsModule,
     JwtModule.registerAsync({
       global: true,

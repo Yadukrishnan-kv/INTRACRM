@@ -46,6 +46,7 @@ class FollowUpRepositoryImpl implements FollowUpRepository {
     String? type,
     String? leadId,
     bool? overdue,
+    String? assignedToMembershipId,
   }) async {
     final tokens = await _tokenStore.read();
     if (tokens == null) {
@@ -57,6 +58,7 @@ class FollowUpRepositoryImpl implements FollowUpRepository {
         type: type,
         leadId: leadId,
         overdue: overdue,
+        assignedToMembershipId: assignedToMembershipId,
       );
       if (result is Success<ApiSuccess<List<LeadFollowUp>>>) {
         for (final item in result.value.data) {
@@ -76,6 +78,12 @@ class FollowUpRepositoryImpl implements FollowUpRepository {
           if (item.isPending && item.dueAt.isBefore(now)) item,
       ];
     }
+    if (assignedToMembershipId != null) {
+      items = [
+        for (final item in items)
+          if (item.assignedToMembershipId == assignedToMembershipId) item,
+      ];
+    }
     items.sort((left, right) => left.dueAt.compareTo(right.dueAt));
     if (items.isNotEmpty || !await _connectivity.isOnline) {
       return Success(PagedData(items: items, page: const PageMeta(limit: 20, hasMore: false)));
@@ -86,6 +94,7 @@ class FollowUpRepositoryImpl implements FollowUpRepository {
       type: type,
       leadId: leadId,
       overdue: overdue,
+      assignedToMembershipId: assignedToMembershipId,
     );
     return switch (result) {
       Success(:final value) => Success(

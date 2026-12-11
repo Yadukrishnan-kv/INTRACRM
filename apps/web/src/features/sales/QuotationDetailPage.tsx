@@ -13,7 +13,8 @@ import { useApiMutation } from '../../lib/hooks';
 import { leadKeys, leadsApi } from '../leads/api';
 import { StageChangeModal, useLeadInvalidation, type StageMoveRequest } from '../leads/LeadWidgets';
 import { RecordPaymentModal } from '../accounts/RecordPaymentModal';
-import { salesApi } from './api';
+import { salesApi, type QuotationPdfOptions } from './api';
+import { QuotationPdfOptionsModal } from './QuotationPdfOptionsModal';
 import { salesKeys } from './keys';
 import {
   addDaysYmd,
@@ -58,9 +59,19 @@ function QuotationDetail({ q }: { q: Quotation }) {
   const navigate = useNavigate();
   const [dialog, setDialog] = useState<Dialog>(null);
   const close = () => setDialog(null);
-  // Quotation status changes can move the lead along the pipeline, so lead
-  // views (detail, list, board, timeline) are refreshed too.
-  const invalidate = [salesKeys.quotationsAll, leadKeys.all, leadKeys.detail(q.leadId), ['timeline']];
+  // Quotation status changes can move the lead along the pipeline, and can
+  // change who gets sales-achievement credit (status change, reassignment),
+  // so lead views and every achievement-derived screen are refreshed too.
+  const invalidate = [
+    salesKeys.quotationsAll,
+    leadKeys.all,
+    leadKeys.detail(q.leadId),
+    ['timeline'],
+    ['dashboard'],
+    ['performance'],
+    ['targets'],
+    ['analytics'],
+  ];
   const opts = (success: string) => ({ success, invalidate, onSuccess: close });
 
   const send = useApiMutation(
@@ -139,6 +150,17 @@ function QuotationDetail({ q }: { q: Quotation }) {
   const invoice = billing.data?.invoices.find((inv) => inv.quotationId === q.id) ?? null;
   const canRecordPayment = canSeePayments && !!invoice && invoice.balanceMinor > 0;
   const [paymentModalOpen, setPaymentModalOpen] = useState(false);
+  const [pdfOptionsOpen, setPdfOptionsOpen] = useState(false);
+  const [pdfDownloading, setPdfDownloading] = useState(false);
+  const downloadPdfWithOptions = async (options: QuotationPdfOptions) => {
+    setPdfDownloading(true);
+    try {
+      await salesApi.quotationPdf(q.id, q.quotationNumber, options);
+      setPdfOptionsOpen(false);
+    } finally {
+      setPdfDownloading(false);
+    }
+  };
   const busy = send.isPending || followUp.isPending || status.isPending || remove.isPending || deleteLine.isPending;
   const currentIndex = QUOTATION_STATUSES.indexOf(q.status as (typeof QUOTATION_STATUSES)[number]);
 
@@ -161,7 +183,7 @@ function QuotationDetail({ q }: { q: Quotation }) {
               className="btn btn-ghost"
               disabled={!canDownloadPdf}
               title={pdfTitle}
-              onClick={() => void salesApi.quotationPdf(q.id, q.quotationNumber)}
+              onClick={() => setPdfOptionsOpen(true)}
             >
               Download PDF
             </button>
@@ -595,6 +617,12 @@ function QuotationDetail({ q }: { q: Quotation }) {
           extraInvalidateKeys={[leadKeys.sub(q.leadId, 'billing')]}
         />
       ) : null}
+      <QuotationPdfOptionsModal
+        open={pdfOptionsOpen}
+        onClose={() => setPdfOptionsOpen(false)}
+        onDownload={downloadPdfWithOptions}
+        busy={pdfDownloading}
+      />
     </>
   );
 }

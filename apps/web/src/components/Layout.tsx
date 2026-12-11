@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { logout } from '../api/endpoints';
+import { logout, recordPageView } from '../api/endpoints';
 import { useAuth } from '../auth/AuthContext';
 import { navItems } from '../features';
 import { initials } from '../features/admin/shared';
@@ -16,6 +16,13 @@ export function Layout() {
   const mainRef = useRef<HTMLElement>(null);
 
   useEffect(() => (mainRef.current ? observeTables(mainRef.current) : undefined), []);
+
+  useEffect(() => {
+    const match =
+      navItems.find((item) => item.to === location.pathname) ??
+      navItems.find((item) => location.pathname.startsWith(`${item.to}/`));
+    recordPageView(location.pathname, match?.label);
+  }, [location.pathname]);
 
   // Mobile menu: close on Escape and stop the page behind it from scrolling.
   useEffect(() => {

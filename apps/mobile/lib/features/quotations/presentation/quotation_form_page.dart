@@ -12,8 +12,12 @@ import '../../../design_system/tokens/app_assets.dart';
 import '../../../design_system/tokens/app_colors.dart';
 import '../../../design_system/tokens/app_spacing.dart';
 import '../../../l10n/app_strings.dart';
+import '../../auth/application/auth_controller.dart';
+import '../../dashboard/application/dashboard_providers.dart';
 import '../../leads/application/lead_list_controller.dart';
 import '../../leads/domain/lead.dart';
+import '../../staff/domain/staff_models.dart';
+import '../../targets/application/target_providers.dart';
 import '../application/quotation_providers.dart';
 import '../domain/quotation.dart';
 import '../domain/quotation_totals.dart';
@@ -154,6 +158,7 @@ class _QuotationFormPageState extends ConsumerState<QuotationFormPage> {
   final _gstPct = TextEditingController(text: '18');
   final _discount = TextEditingController();
   String? _leadId;
+  String? _assignedTo;
   DateTime? _validUntil;
   DateTime? _expectedClose;
   var _saving = false;
@@ -181,6 +186,9 @@ class _QuotationFormPageState extends ConsumerState<QuotationFormPage> {
   void initState() {
     super.initState();
     _leadId = widget.leadId;
+    if (widget.quotationId == null) {
+      _assignedTo = ref.read(authControllerProvider).user?.membershipId;
+    }
     Future.microtask(() async {
       await ref.read(leadListControllerProvider.notifier).refresh();
       final catalog = await ref.read(quotationApiProvider).catalog();
@@ -208,6 +216,7 @@ class _QuotationFormPageState extends ConsumerState<QuotationFormPage> {
           _terms.text = quote.terms ?? '';
           _termsAuto = _terms.text;
           _leadId = quote.leadId;
+          _assignedTo = quote.assignedToMembershipId;
           _validUntil = DateTime.tryParse(quote.validUntilOn ?? '');
           _expectedClose = DateTime.tryParse(quote.expectedCloseOn ?? '');
           _version = quote.version;
@@ -313,6 +322,14 @@ class _QuotationFormPageState extends ConsumerState<QuotationFormPage> {
     }
   }
 
+  /// Creating/reassigning/sending a quotation can change who gets sales
+  /// achievement credit — refresh the screens that show it.
+  void _invalidateAchievementScreens() {
+    ref.invalidate(dashboardOverviewProvider);
+    ref.invalidate(staffDashboardProvider);
+    ref.invalidate(salesBoardProvider);
+  }
+
   Future<void> _save({bool send = false}) async {
     final leadId = _leadId;
     final items = [for (final line in _lines) line.toPayload(_taxBps)].whereType<Map<String, dynamic>>().toList();
@@ -349,6 +366,7 @@ class _QuotationFormPageState extends ConsumerState<QuotationFormPage> {
             specs: specs,
             discountMinor: discount,
             gstInclusive: _gstInclusive,
+            assignedToMembershipId: _assignedTo,
           )
         : await api.update(
             id: widget.quotationId!,
@@ -363,6 +381,7 @@ class _QuotationFormPageState extends ConsumerState<QuotationFormPage> {
             specs: specs,
             discountMinor: discount,
             gstInclusive: _gstInclusive,
+            assignedToMembershipId: _assignedTo,
           );
     if (!mounted) {
       return;
@@ -375,6 +394,7 @@ class _QuotationFormPageState extends ConsumerState<QuotationFormPage> {
       }
       setState(() => _saving = false);
       if (sent is Success) {
+        _invalidateAchievementScreens();
         context.pop(true);
       } else if (sent is Err) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -385,6 +405,7 @@ class _QuotationFormPageState extends ConsumerState<QuotationFormPage> {
     }
     setState(() => _saving = false);
     if (result is Success) {
+      _invalidateAchievementScreens();
       context.pop(true);
     } else if (result is Err) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(result.failure.message)));
@@ -701,6 +722,17 @@ class _QuotationFormPageState extends ConsumerState<QuotationFormPage> {
                   ),
                 const SizedBox(height: AppSpacing.md),
                 AppTextField(controller: _title, label: AppStrings.quotationTitle),
+                const SizedBox(height: AppSpacing.md),
+                DropdownButtonFormField<String>(
+                  initialValue: _assignedTo,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Assigned to'),
+                  items: [
+                    for (final member in ref.watch(quotationStaffOptionsProvider).asData?.value ?? const <StaffMember>[])
+                      DropdownMenuItem(value: member.id, child: Text(member.fullName)),
+                  ],
+                  onChanged: (value) => setState(() => _assignedTo = value),
+                ),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text(AppStrings.validUntil),

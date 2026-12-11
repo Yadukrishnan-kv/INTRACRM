@@ -23,6 +23,8 @@ import {
   UpdateRoleRequest,
 } from '../interface/http/dto/rbac.dto';
 import { SessionRevocationService } from './session-revocation.service';
+import { AuditWriter, trackPayload } from '../../audit/application/audit.writer';
+import { TRACK_ACTION, TRACK_RESOURCE } from '../../audit/domain/track-events';
 
 /** Permissions that let a member administer other members and roles. */
 const ADMIN_GRANTING_PERMISSIONS: readonly string[] = [
@@ -80,6 +82,7 @@ export class RbacService {
     private readonly redis: RedisService,
     private readonly sessions: SessionRevocationService,
     private readonly passwords: PasswordHasher,
+    private readonly audit: AuditWriter,
   ) {}
 
   async resolve(userId: string, tenantId: string): Promise<ResolvedAccess | null> {
@@ -181,6 +184,14 @@ export class RbacService {
       include: { permissions: { include: { permission: true } } },
     });
     await this.invalidateTenant(tenantId);
+    await this.audit.record({
+      tenantId,
+      actor,
+      action: TRACK_ACTION.create,
+      resourceType: TRACK_RESOURCE.role,
+      resourceId: created.id,
+      after: trackPayload(`Role ${created.name} created`, { code: created.code }),
+    });
     return this.toRole(created);
   }
 
@@ -206,6 +217,14 @@ export class RbacService {
         version: { increment: 1 },
       },
       include: { permissions: { include: { permission: true } } },
+    });
+    await this.audit.record({
+      tenantId,
+      actor,
+      action: TRACK_ACTION.update,
+      resourceType: TRACK_RESOURCE.role,
+      resourceId: updated.id,
+      after: trackPayload(`Role ${updated.name} updated`),
     });
     return this.toRole(updated);
   }
@@ -240,6 +259,14 @@ export class RbacService {
       },
     });
     await this.invalidateTenant(tenantId);
+    await this.audit.record({
+      tenantId,
+      actor,
+      action: TRACK_ACTION.delete,
+      resourceType: TRACK_RESOURCE.role,
+      resourceId: role.id,
+      before: trackPayload(`Role ${role.name} deleted`, { code: role.code }),
+    });
     return { deleted: true };
   }
 
@@ -274,6 +301,16 @@ export class RbacService {
       });
     });
     await this.invalidateTenant(tenantId);
+    await this.audit.record({
+      tenantId,
+      actor,
+      action: TRACK_ACTION.assign,
+      resourceType: TRACK_RESOURCE.role,
+      resourceId: role.id,
+      after: trackPayload(`Permissions updated for role ${role.name}`, {
+        permissionCodes: dto.permissionCodes,
+      }),
+    });
     return this.getRole(tenantId, role.id);
   }
 
@@ -361,6 +398,17 @@ export class RbacService {
       include: { user: true, roles: { include: { role: true } } },
     });
     await this.invalidateUser(tenantId, user.id);
+    await this.audit.record({
+      tenantId,
+      actor,
+      action: TRACK_ACTION.create,
+      resourceType: TRACK_RESOURCE.membership,
+      resourceId: membership.id,
+      after: trackPayload(`Membership created for ${dto.email}`, {
+        email: dto.email,
+        roleCodes: roles.map((role) => role.code),
+      }),
+    });
     return this.toMembership(membership);
   }
 
@@ -405,6 +453,17 @@ export class RbacService {
       await this.sessions.revokeAllForUserInTenant(membership.userId, tenantId);
     }
     await this.invalidateUser(tenantId, membership.userId);
+    await this.audit.record({
+      tenantId,
+      actor,
+      action: TRACK_ACTION.update,
+      resourceType: TRACK_RESOURCE.membership,
+      resourceId: updated.id,
+      after: trackPayload('Membership updated', {
+        ...(status ? { status } : {}),
+        ...(dto.designation !== undefined ? { designation: dto.designation } : {}),
+      }),
+    });
     return this.toMembership(updated);
   }
 
@@ -442,6 +501,14 @@ export class RbacService {
     });
     await this.invalidateUser(tenantId, membership.userId);
     const refreshed = await this.requireMembership(tenantId, membership.id);
+    await this.audit.record({
+      tenantId,
+      actor,
+      action: TRACK_ACTION.assign,
+      resourceType: TRACK_RESOURCE.membership,
+      resourceId: membership.id,
+      after: trackPayload('Membership roles updated', { roleCodes: nextCodes }),
+    });
     return this.toMembership(refreshed);
   }
 

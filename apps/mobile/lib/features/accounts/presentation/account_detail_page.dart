@@ -163,12 +163,21 @@ class _AccountDetailPageState extends ConsumerState<AccountDetailPage> {
                     ),
                     if (payment.note?.trim().isNotEmpty == true) Text(payment.note!),
                     const SizedBox(height: AppSpacing.xs),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: TextButton(
-                        onPressed: _downloadingPaymentId == payment.id ? null : () => _downloadReceipt(payment),
-                        child: Text(_downloadingPaymentId == payment.id ? 'Downloading…' : 'Download receipt'),
-                      ),
+                    Row(
+                      children: [
+                        TextButton(
+                          onPressed: _downloadingPaymentId == payment.id ? null : () => _downloadReceipt(payment),
+                          child: Text(_downloadingPaymentId == payment.id ? 'Downloading…' : 'Download receipt'),
+                        ),
+                        if (user?.canRecordBillingPayment == true && payment.provider == 'manual')
+                          TextButton(
+                            onPressed: () async {
+                              await context.push(AppRoutes.accountEditPaymentPath(invoice.id, payment.id));
+                              await _reload();
+                            },
+                            child: const Text('Edit'),
+                          ),
+                      ],
                     ),
                   ],
                 ),

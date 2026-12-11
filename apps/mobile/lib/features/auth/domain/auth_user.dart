@@ -58,6 +58,7 @@ class AuthUser {
   bool get canReadNotifications => can('notification:read');
   bool get canManageNotifications => can('notification:manage');
   bool get canReadAudit => can('audit:read');
+  bool get canManageAudit => can('audit:manage');
   bool get canReadIncentive => can('incentive:read');
   bool get canManageIncentive => can('incentive:manage');
   bool get canReadBilling => can('billing:read');

@@ -3,8 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../features/accounts/presentation/account_detail_page.dart';
+import '../features/tracks/application/activity_log_providers.dart';
+import '../features/tracks/presentation/activity_log_page.dart';
 import '../features/accounts/presentation/accounts_list_page.dart';
+import '../features/accounts/presentation/accounts_payment_report_page.dart';
+import '../features/accounts/presentation/payment_history_page.dart';
 import '../features/accounts/presentation/record_payment_form_page.dart';
+import '../features/orders/presentation/order_detail_page.dart';
+import '../features/orders/presentation/orders_list_page.dart';
 import '../features/analytics/presentation/analytics_detail_page.dart';
 import '../features/analytics/presentation/analytics_page.dart';
 import '../features/analytics/presentation/funnel_report_page.dart';
@@ -104,6 +110,11 @@ final routerProvider = Provider<GoRouter>((ref) {
   });
   ref.onDispose(refresh.dispose);
 
+  // Feeds the Activity Log's page-view trail. Only fires once per distinct
+  // location that actually settles (authenticated and permission-allowed),
+  // never for intermediate hops bounced by a redirect below.
+  String? lastTrackedLocation;
+
   return GoRouter(
     navigatorKey: rootNavigatorKey,
     initialLocation: AppRoutes.dashboard,
@@ -124,7 +135,12 @@ final routerProvider = Provider<GoRouter>((ref) {
       if (publicAuth || splashing) {
         return AppRoutes.dashboard;
       }
-      return permissionRedirect(location, auth.user);
+      final redirectTo = permissionRedirect(location, auth.user);
+      if (redirectTo == null && lastTrackedLocation != location) {
+        lastTrackedLocation = location;
+        ref.read(activityApiProvider).pageView(location);
+      }
+      return redirectTo;
     },
     routes: [
       GoRoute(
@@ -373,9 +389,17 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const QuotationReportPage(),
       ),
       GoRoute(
+        path: AppRoutes.accountsPaymentReport,
+        builder: (context, state) => const AccountsPaymentReportPage(),
+      ),
+      GoRoute(
         path: AppRoutes.accounts,
         builder: (context, state) => const AccountsListPage(),
         routes: [
+          GoRoute(
+            path: 'payments',
+            builder: (context, state) => const PaymentHistoryPage(),
+          ),
           GoRoute(
             path: ':invoiceId',
             builder: (context, state) {
@@ -388,7 +412,28 @@ final routerProvider = Provider<GoRouter>((ref) {
                   return RecordPaymentFormPage(invoiceId: state.pathParameters['invoiceId']!);
                 },
               ),
+              GoRoute(
+                path: 'payments/:paymentId/edit',
+                builder: (context, state) {
+                  return RecordPaymentFormPage(
+                    invoiceId: state.pathParameters['invoiceId']!,
+                    paymentId: state.pathParameters['paymentId'],
+                  );
+                },
+              ),
             ],
+          ),
+        ],
+      ),
+      GoRoute(
+        path: AppRoutes.orders,
+        builder: (context, state) => const OrdersListPage(),
+        routes: [
+          GoRoute(
+            path: ':orderId',
+            builder: (context, state) {
+              return OrderDetailPage(orderId: state.pathParameters['orderId']!);
+            },
           ),
         ],
       ),
@@ -544,6 +589,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.trackReport,
         builder: (context, state) => const TrackReportPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.activityLog,
+        builder: (context, state) => const ActivityLogPage(),
       ),
       GoRoute(
         path: AppRoutes.staffFunnelReport,

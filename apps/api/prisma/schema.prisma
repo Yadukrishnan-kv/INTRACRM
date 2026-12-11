@@ -75,6 +75,7 @@ model Tenant {
   warrantyCardItems WarrantyCardItem[]
   siteVisits   SiteVisit[]
   siteVisitPhotos SiteVisitPhoto[]
+  orders       Order[]
   attendanceSessions AttendanceSession[]
   files        StoredFile[]
   notifications Notification[]
@@ -230,6 +231,7 @@ model Membership {
   quotations      Quotation[]  @relation("QuotationAssignee")
   issuedWarranties WarrantyCard[] @relation("WarrantyIssuer")
   incentivePayouts IncentivePayout[]
+  assignedOrders  Order[]      @relation("OrderAssignee")
 
   @@map("memberships")
 }
@@ -638,6 +640,7 @@ model Lead {
   outboundMessages OutboundMessage[]
   billingCustomers BillingCustomer[]
   billingInvoices  BillingInvoice[]
+  orders           Order[]
 
   @@index([tenantId, leadNumber])
   @@index([tenantId, ownerMembershipId, lifecycleStatus])
@@ -840,9 +843,43 @@ model BillingInvoice {
   quotation Quotation?     @relation(fields: [quotationId], references: [id], onDelete: Restrict)
   customer BillingCustomer @relation(fields: [billingCustomerId], references: [id], onDelete: Restrict)
   payments BillingPayment[]
+  orders   Order[]
 
   @@index([tenantId, leadId, createdAt(sort: Desc)])
   @@map("billing_invoices")
+}
+
+/** Delivery tracking for a Won quotation — order confirmation, advance payment,
+ * and expected delivery dates, with a derived countdown computed at read time. */
+model Order {
+  id                       String    @id @default(dbgenerated("app.uuid_v7()")) @db.Uuid
+  tenantId                 String    @map("tenant_id") @db.Uuid
+  leadId                   String    @map("lead_id") @db.Uuid
+  quotationId              String    @unique @map("quotation_id") @db.Uuid
+  invoiceId                String?   @map("invoice_id") @db.Uuid
+  assignedToMembershipId   String?   @map("assigned_to_membership_id") @db.Uuid
+  orderConfirmedOn         DateTime  @map("order_confirmed_on") @db.Date
+  advancePaymentReceivedOn DateTime? @map("advance_payment_received_on") @db.Date
+  expectedDeliveryOn       DateTime? @map("expected_delivery_on") @db.Date
+  actualDeliveryOn         DateTime? @map("actual_delivery_on") @db.Date
+  notes                    String?
+  createdAt                DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdBy                String?   @map("created_by") @db.Uuid
+  updatedBy                String?   @map("updated_by") @db.Uuid
+  deletedAt                DateTime? @map("deleted_at") @db.Timestamptz(6)
+  deletedBy                String?   @map("deleted_by") @db.Uuid
+  version                  Int       @default(1)
+
+  tenant   Tenant          @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  lead     Lead            @relation(fields: [leadId], references: [id], onDelete: Restrict)
+  quotation Quotation      @relation(fields: [quotationId], references: [id], onDelete: Restrict)
+  invoice  BillingInvoice? @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  assignee Membership?     @relation("OrderAssignee", fields: [assignedToMembershipId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, expectedDeliveryOn])
+  @@index([tenantId, assignedToMembershipId])
+  @@map("orders")
 }
 
 model BillingPayment {
@@ -1212,6 +1249,7 @@ model Quotation {
   followUpEvents QuotationFollowUpEvent[]
   warrantyCards WarrantyCard[]
   billingInvoices BillingInvoice[]
+  order    Order?
 
   @@index([tenantId, quotationNumber])
   @@index([tenantId, nextFollowUpAt])

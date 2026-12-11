@@ -35,6 +35,7 @@ describe('billing sync coverage', () => {
   const user = actor();
   const prisma = createPrismaMock();
   const timeline = { record: jest.fn().mockResolvedValue({ id: 'act-1' }) };
+  const audit = { record: jest.fn().mockResolvedValue({ id: 'audit-1' }) };
   const gateway = {
     upsertCustomer: jest.fn().mockResolvedValue({
       ok: true,
@@ -81,7 +82,12 @@ describe('billing sync coverage', () => {
   });
 
   it('syncs a customer, invoice, and inbound payment', async () => {
-    const customers = new CustomerSyncService(prisma as never, gateway as never, timeline as never);
+    const customers = new CustomerSyncService(
+      prisma as never,
+      gateway as never,
+      timeline as never,
+      audit as never,
+    );
     (prisma.billingCustomer.findFirst as jest.Mock).mockResolvedValue(null);
     (prisma.billingCustomer.create as jest.Mock).mockResolvedValue({
       id: 'cus-1',
@@ -105,6 +111,7 @@ describe('billing sync coverage', () => {
       gateway as never,
       customers,
       timeline as never,
+      audit as never,
     );
     (prisma.quotation.findFirst as jest.Mock).mockResolvedValue({
       id: 'q-1',
@@ -139,6 +146,7 @@ describe('billing sync coverage', () => {
       gateway as never,
       invoices,
       timeline as never,
+      audit as never,
     );
     (prisma.billingInvoice.findFirst as jest.Mock).mockResolvedValue(invoiceRow());
     (prisma.billingInvoice.findFirstOrThrow as jest.Mock).mockResolvedValue(invoiceRow());

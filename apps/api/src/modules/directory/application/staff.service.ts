@@ -4,6 +4,8 @@ import { AuthUser } from '../../../common/auth/current-user.decorator';
 import { AppException } from '../../../common/exceptions/app.exception';
 import { ErrorCodes } from '../../../common/exceptions/error-codes';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { AuditWriter, trackPayload } from '../../audit/application/audit.writer';
+import { TRACK_ACTION, TRACK_RESOURCE } from '../../audit/domain/track-events';
 import { AuthService } from '../../identity/application/auth.service';
 import { RbacService } from '../../identity/application/rbac.service';
 import {
@@ -47,6 +49,7 @@ export class StaffService {
     private readonly rbac: RbacService,
     private readonly teams: TeamService,
     private readonly auth: AuthService,
+    private readonly audit: AuditWriter,
   ) {}
 
   async list(actor: AuthUser, query: StaffQuery): Promise<StaffView[]> {
@@ -81,6 +84,7 @@ export class StaffService {
   }
 
   async create(actor: AuthUser, dto: CreateStaffRequest): Promise<StaffView> {
+    const tenantId = this.requireTenant(actor);
     const created = await this.rbac.assignUser(actor, {
       email: dto.email,
       fullName: dto.fullName,
@@ -92,7 +96,18 @@ export class StaffService {
     if (dto.teamIds && dto.teamIds.length > 0) {
       await this.assignTeams(actor, created.id, { teamIds: dto.teamIds });
     }
-    return this.get(actor, created.id);
+    const view = await this.get(actor, created.id);
+    await this.audit.record({
+      tenantId,
+      actor,
+      action: TRACK_ACTION.create,
+      resourceType: TRACK_RESOURCE.staff,
+      resourceId: created.id,
+      after: trackPayload(`Staff member ${view.user.fullName} created`, {
+        email: view.user.email,
+      }),
+    });
+    return view;
   }
 
   async update(
@@ -132,6 +147,24 @@ export class StaffService {
           version: { increment: 1 },
         },
       });
+      await this.audit.record(
+        {
+          tenantId,
+          actor,
+          action: TRACK_ACTION.update,
+          resourceType: TRACK_RESOURCE.staff,
+          resourceId: staff.id,
+          before: trackPayload(`Staff member ${staff.user.fullName}`, {
+            fullName: staff.user.fullName,
+            email: staff.user.email,
+          }),
+          after: trackPayload(`Staff member ${dto.fullName ?? staff.user.fullName} updated`, {
+            fullName: dto.fullName ?? staff.user.fullName,
+            email: dto.email ?? staff.user.email,
+          }),
+        },
+        tx,
+      );
     });
     if (dto.roleIds) {
       await this.rbac.assignRoles(actor, staff.id, { roleIds: dto.roleIds });
@@ -147,10 +180,23 @@ export class StaffService {
     membershipId: string,
     dto: StaffStatusRequest,
   ): Promise<StaffView> {
+    const tenantId = this.requireTenant(actor);
     await this.rbac.updateMembership(actor, membershipId, {
       status: dto.active ? 'active' : 'suspended',
     });
-    return this.get(actor, membershipId);
+    const view = await this.get(actor, membershipId);
+    await this.audit.record({
+      tenantId,
+      actor,
+      action: TRACK_ACTION.statusChange,
+      resourceType: TRACK_RESOURCE.staff,
+      resourceId: membershipId,
+      after: trackPayload(
+        `Staff member ${view.user.fullName} ${dto.active ? 'activated' : 'deactivated'}`,
+        { active: dto.active },
+      ),
+    });
+    return view;
   }
 
   /**
@@ -159,7 +205,19 @@ export class StaffService {
    * guard and session revocation all apply.
    */
   async remove(actor: AuthUser, membershipId: string): Promise<{ id: string; removed: true }> {
+    const tenantId = this.requireTenant(actor);
+    const staff = await this.requireStaff(tenantId, membershipId);
     await this.rbac.updateMembership(actor, membershipId, { status: 'ended' });
+    await this.audit.record({
+      tenantId,
+      actor,
+      action: TRACK_ACTION.delete,
+      resourceType: TRACK_RESOURCE.staff,
+      resourceId: membershipId,
+      before: trackPayload(`Staff member ${staff.user.fullName} removed`, {
+        email: staff.user.email,
+      }),
+    });
     return { id: membershipId, removed: true };
   }
 
@@ -171,6 +229,14 @@ export class StaffService {
     const tenantId = this.requireTenant(actor);
     const staff = await this.requireStaff(tenantId, membershipId);
     await this.auth.adminResetPassword(staff.userId, staff.user.email, dto.newPassword);
+    await this.audit.record({
+      tenantId,
+      actor,
+      action: TRACK_ACTION.update,
+      resourceType: TRACK_RESOURCE.staff,
+      resourceId: membershipId,
+      after: trackPayload('Password reset for staff member'),
+    });
     return { id: membershipId, changed: true };
   }
 
@@ -179,8 +245,20 @@ export class StaffService {
     membershipId: string,
     dto: AssignStaffRolesRequest,
   ): Promise<StaffView> {
+    const tenantId = this.requireTenant(actor);
     await this.rbac.assignRoles(actor, membershipId, dto);
-    return this.get(actor, membershipId);
+    const view = await this.get(actor, membershipId);
+    await this.audit.record({
+      tenantId,
+      actor,
+      action: TRACK_ACTION.assign,
+      resourceType: TRACK_RESOURCE.staff,
+      resourceId: membershipId,
+      after: trackPayload(`Roles updated for ${view.user.fullName}`, {
+        roleIds: dto.roleIds,
+      }),
+    });
+    return view;
   }
 
   async assignTeams(
@@ -211,6 +289,19 @@ export class StaffService {
           version: { increment: 1 },
         },
       });
+      await this.audit.record(
+        {
+          tenantId,
+          actor,
+          action: TRACK_ACTION.assign,
+          resourceType: TRACK_RESOURCE.staff,
+          resourceId: staff.id,
+          after: trackPayload(`Teams updated for ${staff.user.fullName}`, {
+            teamIds: teams.map((team) => team.id),
+          }),
+        },
+        tx,
+      );
     });
     return this.get(actor, staff.id);
   }

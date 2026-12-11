@@ -87,6 +87,13 @@ class ReportsHubPage extends ConsumerWidget {
           icon: Icons.history_outlined,
           route: AppRoutes.trackReport,
         ),
+      if (user?.canReadAudit == true)
+        const _ReportLink(
+          title: 'Activity log',
+          subtitle: 'Logins, logouts, page views, and every create/edit/delete',
+          icon: Icons.manage_search_outlined,
+          route: AppRoutes.activityLog,
+        ),
       if (user?.canReadLead == true)
         const _ReportLink(
           title: AppStrings.leadReport,
@@ -114,6 +121,13 @@ class ReportsHubPage extends ConsumerWidget {
           subtitle: 'Won deals, revenue, and win rate',
           icon: Icons.payments_outlined,
           route: AppRoutes.salesReport,
+        ),
+      if (user?.canReadBilling == true)
+        const _ReportLink(
+          title: 'Accounts payment report',
+          subtitle: 'Collections by method, status, and assignee',
+          icon: Icons.account_balance_wallet_outlined,
+          route: AppRoutes.accountsPaymentReport,
         ),
       if (user?.canReadSiteVisit == true)
         const _ReportLink(

@@ -4,6 +4,9 @@ export const TRACK_ACTION = {
   delete: 'delete',
   assign: 'assign',
   statusChange: 'status_change',
+  view: 'view',
+  login: 'login',
+  logout: 'logout',
 } as const;
 
 export type TrackAction = (typeof TRACK_ACTION)[keyof typeof TRACK_ACTION];
@@ -14,6 +17,24 @@ export const TRACK_RESOURCE = {
   lead: 'lead',
   quotation: 'quotation',
   followUp: 'follow_up',
+  session: 'session',
+  page: 'page',
+  commsTemplate: 'comms_template',
+  attendance: 'attendance',
+  catalog: 'catalog',
+  billingCustomer: 'billing_customer',
+  billingInvoice: 'billing_invoice',
+  billingPayment: 'billing_payment',
+  staff: 'staff',
+  team: 'team',
+  warranty: 'warranty',
+  notification: 'notification',
+  siteVisit: 'site_visit',
+  incentivePlan: 'incentive_plan',
+  target: 'target',
+  role: 'role',
+  membership: 'membership',
+  order: 'order',
 } as const;
 
 export type TrackResource = (typeof TRACK_RESOURCE)[keyof typeof TRACK_RESOURCE];
@@ -34,6 +55,9 @@ export const TRACK_CATALOG: Array<{
     name: 'Status Changes',
     description: 'Stage or status moved',
   },
+  { action: TRACK_ACTION.view, name: 'Page views', description: 'A page or menu was opened' },
+  { action: TRACK_ACTION.login, name: 'Login', description: 'A user signed in' },
+  { action: TRACK_ACTION.logout, name: 'Logout', description: 'A user signed out' },
 ];
 
 export function isTrackAction(value: string): value is TrackAction {

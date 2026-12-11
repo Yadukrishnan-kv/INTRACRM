@@ -76,6 +76,7 @@ describe('lead deletion and lifecycle integrity', () => {
       { record: jest.fn() } as never,
       { syncWonQuotation: jest.fn() } as never,
       { syncFromQuotation: jest.fn().mockResolvedValue(null) } as never,
+      { ensureForWonQuotation: jest.fn() } as never,
     );
   }
 

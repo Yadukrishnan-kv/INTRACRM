@@ -53,8 +53,14 @@ class AppRoutes {
   static const quotationDetail = '/quotations/:quotationId';
   static const quotationReport = '/reports/quotations';
   static const accounts = '/accounts';
+  static const paymentHistory = '/accounts/payments';
+  static const accountsPaymentReport = '/reports/accounts-payments';
+  static const activityLog = '/activity-log';
   static const accountDetail = '/accounts/:invoiceId';
   static const accountRecordPayment = '/accounts/:invoiceId/record-payment';
+  static const accountEditPayment = '/accounts/:invoiceId/payments/:paymentId/edit';
+  static const orders = '/orders';
+  static const orderDetail = '/orders/:orderId';
   static const targets = '/targets';
   static const targetCreate = '/targets/create';
   static const targetDetail = '/targets/:targetId';
@@ -110,6 +116,9 @@ class AppRoutes {
   static String quotationDetailPath(String quotationId) => '/quotations/$quotationId';
   static String accountDetailPath(String invoiceId) => '/accounts/$invoiceId';
   static String accountRecordPaymentPath(String invoiceId) => '/accounts/$invoiceId/record-payment';
+  static String accountEditPaymentPath(String invoiceId, String paymentId) =>
+      '/accounts/$invoiceId/payments/$paymentId/edit';
+  static String orderDetailPath(String orderId) => '/orders/$orderId';
   static String quotationCreatePath({String? leadId}) =>
       leadId == null ? quotationCreate : '$quotationCreate?leadId=$leadId';
   static String quotationEditPath(String quotationId) => '/quotations/$quotationId/edit';

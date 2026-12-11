@@ -53,6 +53,7 @@ class AccountPayment {
   const AccountPayment({
     required this.id,
     required this.invoiceId,
+    required this.version,
     required this.provider,
     required this.externalId,
     required this.amountMinor,
@@ -66,6 +67,7 @@ class AccountPayment {
 
   final String id;
   final String invoiceId;
+  final int version;
   final String provider;
   final String externalId;
   final int amountMinor;
@@ -80,6 +82,7 @@ class AccountPayment {
     return AccountPayment(
       id: json['id'] as String? ?? '',
       invoiceId: json['invoiceId'] as String? ?? '',
+      version: json['version'] as int? ?? 1,
       provider: json['provider'] as String? ?? '',
       externalId: json['externalId'] as String? ?? '',
       amountMinor: json['amountMinor'] as int? ?? 0,
@@ -196,6 +199,64 @@ class AccountDetail {
         for (final item in payments)
           if (item is Map<String, dynamic>) AccountPayment.fromJson(item),
       ],
+    );
+  }
+}
+
+/// One row in the global Payment History list — a payment plus the invoice
+/// context it belongs to (tenant-wide, not scoped to a single invoice).
+class AccountPaymentRow {
+  const AccountPaymentRow({
+    required this.id,
+    required this.invoiceId,
+    required this.invoiceNumber,
+    required this.invoicePaymentStatus,
+    required this.externalId,
+    required this.amountMinor,
+    required this.currency,
+    required this.paidOn,
+    required this.receivedAt,
+    this.quotationNumber,
+    this.customerName,
+    this.assigneeName,
+    this.method,
+    this.status,
+    this.note,
+  });
+
+  final String id;
+  final String invoiceId;
+  final String invoiceNumber;
+  final String? quotationNumber;
+  final String? customerName;
+  final String? assigneeName;
+  final String invoicePaymentStatus;
+  final String externalId;
+  final int amountMinor;
+  final String currency;
+  final String? method;
+  final String? status;
+  final String? note;
+  final String paidOn;
+  final String receivedAt;
+
+  factory AccountPaymentRow.fromJson(Map<String, dynamic> json) {
+    return AccountPaymentRow(
+      id: json['id'] as String? ?? '',
+      invoiceId: json['invoiceId'] as String? ?? '',
+      invoiceNumber: json['invoiceNumber'] as String? ?? '',
+      quotationNumber: json['quotationNumber'] as String?,
+      customerName: json['customerName'] as String?,
+      assigneeName: json['assigneeName'] as String?,
+      invoicePaymentStatus: json['invoicePaymentStatus'] as String? ?? 'unpaid',
+      externalId: json['externalId'] as String? ?? '',
+      amountMinor: json['amountMinor'] as int? ?? 0,
+      currency: json['currency'] as String? ?? 'INR',
+      method: json['method'] as String?,
+      status: json['status'] as String?,
+      note: json['note'] as String?,
+      paidOn: json['paidOn'] as String? ?? '',
+      receivedAt: json['receivedAt'] as String? ?? '',
     );
   }
 }

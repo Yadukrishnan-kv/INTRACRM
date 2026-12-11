@@ -19,11 +19,14 @@ import '../../../l10n/app_strings.dart';
 import '../../../router/app_routes.dart';
 import '../../billing/application/billing_providers.dart';
 import '../../billing/domain/billing_models.dart';
+import '../../dashboard/application/dashboard_providers.dart';
 import '../../pipeline/application/pipeline_providers.dart';
 import '../../pipeline/domain/pipeline_models.dart';
 import '../../pipeline/presentation/mark_lost_dialog.dart';
+import '../../targets/application/target_providers.dart';
 import '../application/quotation_providers.dart';
 import '../domain/quotation.dart';
+import 'quotation_pdf_options_dialog.dart';
 
 class QuotationDetailPage extends ConsumerStatefulWidget {
   const QuotationDetailPage({super.key, required this.quotationId});
@@ -103,6 +106,11 @@ class _QuotationDetailPageState extends ConsumerState<QuotationDetailPage> {
     setState(() => _busy = false);
     if (result is Success) {
       await _reload();
+      // Status changes / reassignment can change who gets sales-achievement
+      // credit — refresh the screens that show it, not just this page.
+      ref.invalidate(dashboardOverviewProvider);
+      ref.invalidate(staffDashboardProvider);
+      ref.invalidate(salesBoardProvider);
     } else if (result is Err) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(result.failure.message)),
@@ -196,13 +204,15 @@ class _QuotationDetailPageState extends ConsumerState<QuotationDetailPage> {
     );
   }
 
-  Future<void> _sharePdf() async {
+  Future<void> _sharePdf({bool? hideDpMargin, bool? hideProfit}) async {
     final item = _item;
     if (item == null || !item.canDownloadPdf) {
       return;
     }
     setState(() => _busy = true);
-    final result = await ref.read(quotationApiProvider).pdf(item.id);
+    final result = await ref
+        .read(quotationApiProvider)
+        .pdf(item.id, hideDpMargin: hideDpMargin, hideProfit: hideProfit);
     if (!mounted) {
       return;
     }
@@ -222,6 +232,14 @@ class _QuotationDetailPageState extends ConsumerState<QuotationDetailPage> {
         ),
       );
     }
+  }
+
+  Future<void> _sharePdfWithOptions() async {
+    final options = await showQuotationPdfOptionsDialog(context);
+    if (options == null || !mounted) {
+      return;
+    }
+    await _sharePdf(hideDpMargin: options.hideDpMargin, hideProfit: options.hideProfit);
   }
 
   Future<void> _shareInvoicePdf() async {
@@ -570,8 +588,8 @@ class _QuotationDetailPageState extends ConsumerState<QuotationDetailPage> {
           if (_busy) const AppLoading(),
           if (!_busy) ...[
             AppButton(
-              label: 'Share PDF (WhatsApp, email…)',
-              onPressed: item.canDownloadPdf ? _sharePdf : null,
+              label: 'Share PDF',
+              onPressed: item.canDownloadPdf ? _sharePdfWithOptions : null,
             ),
             if (!item.canDownloadPdf)
               const Padding(

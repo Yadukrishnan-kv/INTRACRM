@@ -173,9 +173,10 @@ class FollowUpApi {
     );
   }
 
-  Future<Result<ApiSuccess<FollowUpDashboard>>> dashboard() {
+  Future<Result<ApiSuccess<FollowUpDashboard>>> dashboard({String? assignedToMembershipId}) {
     return _client.get(
       '/follow-ups/engine/dashboard',
+      query: {'assignedToMembershipId': ?assignedToMembershipId},
       parse: (json) => FollowUpDashboard.fromJson(json! as Map<String, dynamic>),
     );
   }

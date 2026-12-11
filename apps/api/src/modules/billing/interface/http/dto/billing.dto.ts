@@ -1,5 +1,6 @@
 import { Type } from 'class-transformer';
 import {
+  IsDateString,
   IsIn,
   IsInt,
   IsOptional,
@@ -40,11 +41,81 @@ export class RecordPaymentRequest {
   note?: string;
 }
 
+export class UpdatePaymentRequest {
+  @ApiProperty({ description: 'Amount paid, in minor currency units (paise)' })
+  @Type(() => Number)
+  @IsInt()
+  @IsPositive()
+  amountMinor!: number;
+
+  @ApiPropertyOptional({ enum: PAYMENT_METHODS })
+  @IsOptional()
+  @IsIn(PAYMENT_METHODS)
+  method?: string;
+
+  @ApiProperty({ description: 'YYYY-MM-DD' })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'paidOn must be YYYY-MM-DD' })
+  paidOn!: string;
+
+  @ApiPropertyOptional({ description: 'Reference such as a cheque number or UPI transaction ID' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  note?: string;
+
+  @ApiPropertyOptional({ description: 'Optimistic-concurrency guard; omit to skip the check' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  version?: number;
+}
+
 export class InvoiceListQuery extends CursorPageQueryDto {
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()
   paymentStatus?: string;
+
+  @ApiPropertyOptional({ description: 'Search by invoice number, quotation number, or customer name' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  q?: string;
+}
+
+export class PaymentsReportQuery {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsDateString()
+  from?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsDateString()
+  to?: string;
+}
+
+export class PaymentListQuery extends CursorPageQueryDto {
+  @ApiPropertyOptional({ description: 'Search by invoice number, quotation number, or customer name' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  q?: string;
+
+  @ApiPropertyOptional({ enum: PAYMENT_METHODS })
+  @IsOptional()
+  @IsIn(PAYMENT_METHODS)
+  method?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsDateString()
+  from?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsDateString()
+  to?: string;
 }
 
 export class BillingWebhookCustomer {
