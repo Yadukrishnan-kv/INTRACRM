@@ -173,6 +173,25 @@ class QuotationApi {
     );
   }
 
+  /// Undoes an accidental/incorrect Won — Admin/Manager-only
+  /// (`quotation:manage_won`). Moves the quotation back to Approved and removes
+  /// the invoice/order auto-created on winning; refused if a payment has
+  /// already been recorded against that invoice.
+  Future<Result<ApiSuccess<Quotation>>> revertWon({
+    required String id,
+    int? version,
+    String? reason,
+  }) {
+    return _client.post(
+      '/quotations/$id/revert-won',
+      data: {
+        'version': ?version,
+        if (reason != null && reason.isNotEmpty) 'reason': reason,
+      },
+      parse: (json) => Quotation.fromJson(json! as Map<String, dynamic>),
+    );
+  }
+
   Future<Result<ApiSuccess<Quotation>>> scheduleFollowUp({
     required String id,
     required int version,

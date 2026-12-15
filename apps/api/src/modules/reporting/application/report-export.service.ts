@@ -20,6 +20,7 @@ import {
 import {
   followUpExportDocument,
   leadExportDocument,
+  leaderboardExportDocument,
   performanceExportDocument,
   quotationExportDocument,
   salesExportDocument,
@@ -73,6 +74,23 @@ export class ReportExportService {
             ...this.dayRange(query),
           }),
         );
+      case 'leaderboard': {
+        const basis = query.basis ?? 'sales';
+        const board = await this.performance.board(actor, {
+          ...(query.periodType ? { periodType: query.periodType } : {}),
+          ...(query.periodStart ? { periodStart: query.periodStart } : {}),
+          ...(query.teamId ? { teamId: query.teamId } : {}),
+          basis,
+          limit: 200,
+          ...this.dayRange(query),
+        });
+        return leaderboardExportDocument({
+          generatedAt: board.generatedAt,
+          period: board.period,
+          basis,
+          standings: board.standings,
+        });
+      }
       case 'analytics':
         return analyticsExportDocument(await this.analytics.report(actor, undefined, this.dayRange(query)));
       case 'funnel':

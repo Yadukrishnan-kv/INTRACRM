@@ -10,6 +10,7 @@ export type ExportDataset =
   | 'quotations'
   | 'sales'
   | 'performance'
+  | 'leaderboard'
   | 'analytics'
   | 'funnel'
   | 'tracks';
@@ -23,7 +24,7 @@ export const EXPORT_FORMATS: { format: ExportFormat; label: string }[] = [
 ];
 
 /** The export endpoint accepts only these params besides `format`. */
-const EXPORT_PARAMS = ['from', 'to', 'periodType', 'periodStart'] as const;
+const EXPORT_PARAMS = ['from', 'to', 'periodType', 'periodStart', 'basis', 'teamId'] as const;
 
 export function exportQuery(query: ReportQuery, format: ExportFormat): Record<string, string> {
   const out: Record<string, string> = { format };

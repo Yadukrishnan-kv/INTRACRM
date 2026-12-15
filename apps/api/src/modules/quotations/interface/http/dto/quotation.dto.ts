@@ -522,6 +522,21 @@ export class ChangeQuotationStatusRequest {
   version?: number;
 }
 
+export class RevertWonRequest {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  reason?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  version?: number;
+}
+
 export class QuotationReportQuery {
   @ApiPropertyOptional()
   @IsOptional()

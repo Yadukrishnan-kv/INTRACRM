@@ -332,3 +332,17 @@ export function toQuotationView(
     version: row.version,
   };
 }
+
+/** Strips DP/vendor rate and internal profit margin for actors without quotation:view_margin. */
+export function redactMargin(view: QuotationView): QuotationView {
+  return {
+    ...view,
+    profitMinor: 0,
+    items: view.items.map((item) => ({
+      ...item,
+      vendorPriceMinor: null,
+      marginType: null,
+      marginValue: 0,
+    })),
+  };
+}

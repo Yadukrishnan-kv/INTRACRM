@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
 import { Badge, EmptyState, ErrorState, PageHeader, Spinner } from '../../components/ui';
 import { formatMoney } from '../../lib/format';
+import { ExportButtons } from '../reports/kit';
 import { perfApi, perfKeys, type PerformanceQuery } from './api';
 import { Avatar, StatTile } from './components';
 import { bandTitle, bandTone, LEADERBOARDS, pct, performanceTotals, shiftPeriodStart, type LeaderboardCode } from './logic';
@@ -45,11 +46,17 @@ export function PerformancePage() {
         title="Target & Achievement"
         subtitle="Staff standings, sales achievement and score by period."
         actions={
-          me?.membershipId ? (
-            <Link className="btn btn-ghost" to={`/performance/${me.membershipId}`}>
-              My score
-            </Link>
-          ) : null
+          <div className="btn-row">
+            <ExportButtons
+              dataset="leaderboard"
+              query={{ periodType, periodStart: periodStart || undefined, teamId: teamId || undefined, basis }}
+            />
+            {me?.membershipId ? (
+              <Link className="btn btn-ghost" to={`/performance/${me.membershipId}`}>
+                My score
+              </Link>
+            ) : null}
+          </div>
         }
       />
 

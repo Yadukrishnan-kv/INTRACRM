@@ -85,6 +85,7 @@ class AppStrings {
   static const createQuotation = 'Create quotation';
   static const editQuotation = 'Edit quotation';
   static const deleteQuotation = 'Delete quotation';
+  static const revertWon = 'Revert Won';
   static const deleteLine = 'Delete';
   static const editLine = 'Edit';
   static const quotationTitle = 'Quotation title';

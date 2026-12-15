@@ -41,6 +41,7 @@ export const PERMISSION = {
   quotationAccept: 'quotation:accept',
   quotationDelete: 'quotation:delete',
   quotationManageWon: 'quotation:manage_won',
+  quotationViewMargin: 'quotation:view_margin',
   targetRead: 'target:read',
   targetManage: 'target:manage',
   performanceRead: 'performance:read',

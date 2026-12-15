@@ -1,7 +1,9 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsDateString, IsIn, IsOptional, IsString } from 'class-validator';
+import { IsDateString, IsIn, IsOptional, IsString, IsUUID } from 'class-validator';
 import { EXPORT_FORMATS, ExportFormat } from '../../../domain/export-types';
 import { PERIOD_TYPES } from '../../../../targets/domain/target-period';
+
+const BASIS_VALUES = ['sales', 'billing'] as const;
 
 export class ReportExportQuery {
   @ApiProperty({ enum: EXPORT_FORMATS })
@@ -35,4 +37,14 @@ export class ReportExportQuery {
   @IsOptional()
   @IsString()
   periodStart?: string;
+
+  @ApiPropertyOptional({ enum: BASIS_VALUES, description: 'leaderboard dataset only.' })
+  @IsOptional()
+  @IsIn([...BASIS_VALUES])
+  basis?: (typeof BASIS_VALUES)[number];
+
+  @ApiPropertyOptional({ description: 'leaderboard dataset only.' })
+  @IsOptional()
+  @IsUUID()
+  teamId?: string;
 }

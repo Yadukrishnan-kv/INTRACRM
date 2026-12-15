@@ -11,6 +11,7 @@ import {
   CreateQuotationRequest,
   QuotationListQuery,
   QuotationPdfQuery,
+  RevertWonRequest,
   ScheduleQuotationFollowUpRequest,
   SendQuotationBody,
   UpdateQuotationRequest,
@@ -162,5 +163,15 @@ export class QuotationsController {
     @Body() dto: ChangeQuotationStatusRequest,
   ) {
     return this.quotations.changeStatus(actor, quotationId, dto);
+  }
+
+  @Post(':quotationId/revert-won')
+  @RequirePermissions(PERMISSION.quotationManageWon)
+  revertWon(
+    @CurrentUser() actor: AuthUser,
+    @Param('quotationId', ParseUUIDPipe) quotationId: string,
+    @Body() dto: RevertWonRequest,
+  ) {
+    return this.quotations.revertWon(actor, quotationId, dto);
   }
 }

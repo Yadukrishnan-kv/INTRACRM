@@ -10,6 +10,7 @@ import '../../../design_system/tokens/app_palette.dart';
 import '../../../l10n/app_strings.dart';
 import '../../../router/app_routes.dart';
 import '../../auth/application/auth_controller.dart';
+import '../../reports/presentation/report_export_button.dart';
 import '../application/performance_providers.dart';
 import '../domain/performance.dart';
 
@@ -29,6 +30,14 @@ class PerformanceListPage extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('Target & Achievement'),
         actions: [
+          ReportExportButton(
+            dataset: 'leaderboard',
+            periodType: filter.periodType,
+            extraQuery: {
+              'basis': filter.basis,
+              if (filter.teamId != null) 'teamId': filter.teamId!,
+            },
+          ),
           if (membershipId != null)
             IconButton(
               tooltip: AppStrings.myScore,

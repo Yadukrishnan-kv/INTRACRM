@@ -10,11 +10,15 @@ export function QuotationPdfOptionsModal({
   onClose,
   onDownload,
   busy,
+  canViewMargin,
 }: {
   open: boolean;
   onClose: () => void;
   onDownload: (options: QuotationPdfOptions) => void;
   busy?: boolean;
+  /** Actors without quotation:view_margin never see DP rate/profit — the server
+   * enforces this regardless, so the checkboxes are simply not offered here. */
+  canViewMargin: boolean;
 }) {
   const [hideDpMargin, setHideDpMargin] = useState(false);
   const [hideProfit, setHideProfit] = useState(false);
@@ -41,14 +45,20 @@ export function QuotationPdfOptionsModal({
       }
     >
       <p className="muted small">Choose which fields to hide before generating the PDF.</p>
-      <label style={{ display: 'flex', gap: 8, alignItems: 'center', margin: '10px 0' }}>
-        <input type="checkbox" checked={hideDpMargin} onChange={(e) => setHideDpMargin(e.target.checked)} />
-        <span>Hide DP rate (Opening, DP Unit Price, DP Total, Margin %, Margin)</span>
-      </label>
-      <label style={{ display: 'flex', gap: 8, alignItems: 'center', margin: '10px 0' }}>
-        <input type="checkbox" checked={hideProfit} onChange={(e) => setHideProfit(e.target.checked)} />
-        <span>Hide profit amount</span>
-      </label>
+      {canViewMargin ? (
+        <>
+          <label style={{ display: 'flex', gap: 8, alignItems: 'center', margin: '10px 0' }}>
+            <input type="checkbox" checked={hideDpMargin} onChange={(e) => setHideDpMargin(e.target.checked)} />
+            <span>Hide DP rate (Opening, DP Unit Price, DP Total, Margin %, Margin)</span>
+          </label>
+          <label style={{ display: 'flex', gap: 8, alignItems: 'center', margin: '10px 0' }}>
+            <input type="checkbox" checked={hideProfit} onChange={(e) => setHideProfit(e.target.checked)} />
+            <span>Hide profit amount</span>
+          </label>
+        </>
+      ) : (
+        <p className="muted small">DP rate and profit margin are hidden from this PDF.</p>
+      )}
     </Modal>
   );
 }

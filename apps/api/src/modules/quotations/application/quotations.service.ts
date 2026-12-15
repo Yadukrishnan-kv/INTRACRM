@@ -54,7 +54,7 @@ import {
   QuotationStatusCode,
   timestampFieldForStatus,
 } from '../domain/quotation-types';
-import { parseCharges, toQuotationView } from './quotation.mapper';
+import { parseCharges, redactMargin, toQuotationView } from './quotation.mapper';
 import { buildQuotationPdf } from './quotation-pdf';
 import { parseQuotationSettings, parseSpecs, type QuotationSettings } from '../domain/quotation-settings';
 import {
@@ -65,6 +65,7 @@ import {
   QuotationListQuery,
   QuotationPdfQuery as QuotationPdfOptions,
   QuotationReportQuery,
+  RevertWonRequest,
   SalesReportQuery,
   ScheduleQuotationFollowUpRequest,
   SendQuotationBody,
@@ -265,8 +266,12 @@ export class QuotationsService {
     const pageRows = hasMore ? rows.slice(0, limit) : rows;
     const last = pageRows[pageRows.length - 1];
     const ctx = { now, timeZone };
+    const canViewMargin = AccessPolicy.has(actor.permissions ?? [], PERMISSION.quotationViewMargin);
     return {
-      data: pageRows.map((row) => toQuotationView(row, ctx)),
+      data: pageRows.map((row) => {
+        const view = toQuotationView(row, ctx);
+        return canViewMargin ? view : redactMargin(view);
+      }),
       page: buildPageMeta({
         limit,
         hasMore,
@@ -280,10 +285,11 @@ export class QuotationsService {
 
   async get(actor: AuthUser, quotationId: string) {
     const tenantId = this.requireTenant(actor);
-    return toQuotationView(await this.requireQuotation(tenantId, quotationId), {
+    const view = toQuotationView(await this.requireQuotation(tenantId, quotationId), {
       now: new Date(),
       timeZone: await this.tenantZone(tenantId),
     });
+    return AccessPolicy.has(actor.permissions ?? [], PERMISSION.quotationViewMargin) ? view : redactMargin(view);
   }
 
   async listForLead(actor: AuthUser, leadId: string) {
@@ -296,7 +302,11 @@ export class QuotationsService {
       orderBy: [{ createdAt: 'desc' }],
     });
     const ctx = { now: new Date(), timeZone };
-    return rows.map((row) => toQuotationView(row, ctx));
+    const canViewMargin = AccessPolicy.has(actor.permissions ?? [], PERMISSION.quotationViewMargin);
+    return rows.map((row) => {
+      const view = toQuotationView(row, ctx);
+      return canViewMargin ? view : redactMargin(view);
+    });
   }
 
   async create(actor: AuthUser, dto: CreateQuotationRequest) {
@@ -523,14 +533,15 @@ export class QuotationsService {
       select: { primaryPhone: true, city: true },
     });
     const view = toQuotationView(row);
+    const canViewMargin = AccessPolicy.has(actor.permissions ?? [], PERMISSION.quotationViewMargin);
     const buffer = await buildQuotationPdf({
       tenantName: tenant?.name ?? '',
       settings: parseQuotationSettings(tenant?.settings),
       quotation: view,
       customerPhone: lead?.primaryPhone ?? null,
       location: lead?.city ?? null,
-      ...(options?.hideDpMargin !== undefined ? { hideDpMargin: options.hideDpMargin } : {}),
-      ...(options?.hideProfit !== undefined ? { hideProfit: options.hideProfit } : {}),
+      hideDpMargin: canViewMargin ? options?.hideDpMargin ?? false : true,
+      hideProfit: canViewMargin ? options?.hideProfit ?? false : true,
     });
     return { buffer, filename: `${row.quotationNumber}-R${row.revision}.pdf` };
   }
@@ -557,6 +568,7 @@ export class QuotationsService {
       select: { primaryPhone: true, city: true },
     });
     const view = toQuotationView(row);
+    const canViewMargin = AccessPolicy.has(actor.permissions ?? [], PERMISSION.quotationViewMargin);
     const buffer = await buildQuotationPdf({
       tenantName: tenant?.name ?? '',
       settings: parseQuotationSettings(tenant?.settings),
@@ -570,8 +582,8 @@ export class QuotationsService {
       location: lead?.city ?? null,
       documentLabel: 'INVOICE',
       documentNumberLabel: 'INVOICE NO.',
-      ...(options?.hideDpMargin !== undefined ? { hideDpMargin: options.hideDpMargin } : {}),
-      ...(options?.hideProfit !== undefined ? { hideProfit: options.hideProfit } : {}),
+      hideDpMargin: canViewMargin ? options?.hideDpMargin ?? false : true,
+      hideProfit: canViewMargin ? options?.hideProfit ?? false : true,
     });
     return { buffer, filename: `${invoice.invoiceNumber}.pdf` };
   }
@@ -893,6 +905,106 @@ export class QuotationsService {
       );
     });
     return { id: quotation.id, deleted: true };
+  }
+
+  /**
+   * Undoes an accidental/incorrect Won (e.g. marked Won without the Admin's
+   * knowledge) — Admin/Manager-only. Moves the quotation back to Approved (the
+   * only status Won is ever reached from) and removes the invoice/order that
+   * were auto-created on winning, so sales-achievement/billing reporting no
+   * longer counts it. Refused if a payment has already been recorded against
+   * that invoice — at that point it's a real transaction, not a mistake, and
+   * needs a manual/financial correction instead of an automated revert.
+   */
+  async revertWon(actor: AuthUser, quotationId: string, dto: RevertWonRequest) {
+    const tenantId = this.requireTenant(actor);
+    const quotation = await this.requireQuotation(tenantId, quotationId);
+    this.requireManageWonPermission(actor);
+    if (quotation.status !== 'won') {
+      throw new AppException(HttpStatus.CONFLICT, 'Only a Won quotation can be reverted', {
+        code: ErrorCodes.CONFLICT,
+      });
+    }
+    this.assertVersion(quotation.version, dto.version);
+
+    const invoice = await this.prisma.billingInvoice.findFirst({
+      where: { tenantId, quotationId, deletedAt: null },
+      select: { id: true },
+    });
+    if (invoice) {
+      const payment = await this.prisma.billingPayment.findFirst({
+        where: { invoiceId: invoice.id, deletedAt: null },
+        select: { id: true },
+      });
+      if (payment) {
+        throw new AppException(
+          HttpStatus.CONFLICT,
+          "Cannot revert — a payment has already been recorded against this quotation's invoice",
+          { code: ErrorCodes.CONFLICT, detail: 'Reverse or adjust the payment first, then try again.' },
+        );
+      }
+    }
+
+    const now = new Date();
+    await this.prisma.$transaction(async (tx) => {
+      await tx.quotation.update({
+        where: { id: quotation.id },
+        data: {
+          status: QuotationStatus.approved,
+          wonAt: null,
+          revision: { increment: 1 },
+          revisions: [...this.revisionList(quotation.revisions), this.revisionSnapshot(quotation)] as unknown as Prisma.InputJsonValue,
+          updatedBy: actor.userId,
+          version: { increment: 1 },
+        },
+      });
+      if (invoice) {
+        await tx.billingInvoice.updateMany({
+          where: { id: invoice.id },
+          data: { deletedAt: now, deletedBy: actor.userId },
+        });
+      }
+      await tx.order.updateMany({
+        where: { tenantId, quotationId, deletedAt: null },
+        data: { deletedAt: now, deletedBy: actor.userId },
+      });
+      await this.timeline.record(
+        {
+          tenantId,
+          leadId: quotation.leadId,
+          actor,
+          eventCode: 'system',
+          subject: `Quotation ${quotation.quotationNumber} reverted from Won`,
+          body: dto.reason?.trim() || 'Reverted back to Approved; the auto-created invoice/order were removed.',
+          metadata: { quotationId: quotation.id, status: 'approved' },
+        },
+        tx,
+      );
+      await this.audit.record(
+        {
+          tenantId,
+          actor,
+          action: TRACK_ACTION.statusChange,
+          resourceType: TRACK_RESOURCE.quotation,
+          resourceId: quotation.id,
+          after: trackPayload(`Quotation ${quotation.quotationNumber} reverted from Won to Approved`, {
+            number: quotation.quotationNumber,
+            from: 'won',
+            to: 'approved',
+          }),
+        },
+        tx,
+      );
+      await this.pipeline.syncFromQuotation(tx, actor, {
+        tenantId,
+        leadId: quotation.leadId,
+        quotationId: quotation.id,
+        quotationNumber: quotation.quotationNumber,
+        quotationStatus: 'approved',
+        totalMinor: quotation.totalMinor,
+      });
+    });
+    return this.get(actor, quotation.id);
   }
 
   /** Editing or deleting a Won quotation (e.g. a client-requested amount change) is an Admin/Manager-only override. */

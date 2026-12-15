@@ -13,6 +13,7 @@ class ReportExportApi {
     String? periodType,
     ReportDateRange? range,
     ReportDateMode dateMode = ReportDateMode.instant,
+    Map<String, String>? extraQuery,
   }) {
     return _client.getBytes(
       '/reports/$dataset/export',
@@ -20,6 +21,7 @@ class ReportExportApi {
         'format': format,
         'periodType': ?periodType,
         ...reportRangeQuery(range, dateMode),
+        ...?extraQuery,
       },
     );
   }

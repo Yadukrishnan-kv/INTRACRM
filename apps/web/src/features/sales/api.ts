@@ -76,6 +76,8 @@ export const salesApi = {
     request<Quotation>(`/quotations/${id}/send`, { method: 'POST', body }).then((r) => r.data),
   changeQuotationStatus: (id: string, body: { version: number; status: string; reason?: string }) =>
     request<Quotation>(`/quotations/${id}/status`, { method: 'POST', body }).then((r) => r.data),
+  revertWonQuotation: (id: string, body: { version?: number; reason?: string }) =>
+    request<Quotation>(`/quotations/${id}/revert-won`, { method: 'POST', body }).then((r) => r.data),
   quotationFollowUp: (
     id: string,
     body: { version: number; nextFollowUpAt?: string; remindAt?: string; expectedCloseOn?: string; note?: string; logged?: boolean },

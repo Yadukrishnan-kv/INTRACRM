@@ -69,6 +69,16 @@ export class ReportExportController {
     return this.send(actor, 'performance', query, res);
   }
 
+  @Get('leaderboard/export')
+  @RequirePermissions(PERMISSION.performanceRead)
+  leaderboard(
+    @CurrentUser() actor: AuthUser,
+    @Query() query: ReportExportQuery,
+    @Res() res: Response,
+  ) {
+    return this.send(actor, 'leaderboard', query, res);
+  }
+
   @Get('analytics/export')
   @RequirePermissions(PERMISSION.dashboardRead)
   analytics(

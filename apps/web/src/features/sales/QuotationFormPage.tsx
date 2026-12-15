@@ -125,7 +125,7 @@ function QuotationForm({
   const [chargeErrors, setChargeErrors] = useState<Record<string, string>>({});
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<keyof Header, string>>>({});
   const [message, setMessage] = useState<string | null>(null);
-  const { me } = useAuth();
+  const { me, can } = useAuth();
   const staff = useQuery({ queryKey: salesKeys.staffLookup, queryFn: salesApi.staffLookup, staleTime: 5 * 60_000 });
   const [assignedTo, setAssignedTo] = useState(() => existing?.assignedToMembershipId ?? '');
   useEffect(() => {
@@ -767,6 +767,7 @@ function QuotationForm({
         onClose={() => setPdfOptionsOpen(false)}
         onDownload={downloadPdfWithOptions}
         busy={pdfDownloading}
+        canViewMargin={can(P.quotationViewMargin)}
       />
     </>
   );

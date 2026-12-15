@@ -7,6 +7,7 @@ export const EXPORT_DATASETS = [
   'quotations',
   'sales',
   'performance',
+  'leaderboard',
   'analytics',
   'funnel',
   'tracks',
@@ -71,4 +72,46 @@ export function cell(value: string | number | null | undefined): string {
     return '';
   }
   return String(value);
+}
+
+const NUMERIC_CELL_RULE = /^-?[\d,]+(\.\d+)?%?$/;
+
+/** True if every non-empty value in this column looks like a number/currency/percent — used to right-align it in exports. */
+export function isNumericColumn(table: ExportTable, columnIndex: number): boolean {
+  let sawValue = false;
+  for (const row of table.rows) {
+    const value = row[columnIndex];
+    if (!value) {
+      continue;
+    }
+    sawValue = true;
+    if (!NUMERIC_CELL_RULE.test(value)) {
+      return false;
+    }
+  }
+  return sawValue;
+}
+
+/**
+ * Proportional column widths within `totalWidth`, sized to each column's longest
+ * value (header or cell), with a floor so no column collapses to unreadable width.
+ */
+export function columnWidths(table: ExportTable, totalWidth: number, minWidth: number): number[] {
+  const count = Math.max(table.headers.length, 1);
+  const weights = table.headers.map((header, index) => {
+    const longest = table.rows.reduce((max, row) => Math.max(max, (row[index] ?? '').length), header.length);
+    return Math.min(Math.max(longest, 3), 32);
+  });
+  const totalWeight = weights.reduce((a, b) => a + b, 0) || count;
+  const floor = Math.min(minWidth, totalWidth / count);
+  let widths = weights.map((w) => Math.max((w / totalWeight) * totalWidth, floor));
+  const overflow = widths.reduce((a, b) => a + b, 0) - totalWidth;
+  if (overflow > 0) {
+    const slack = widths.map((w) => Math.max(0, w - floor));
+    const slackTotal = slack.reduce((a, b) => a + b, 0);
+    if (slackTotal > 0) {
+      widths = widths.map((w, i) => w - ((slack[i] ?? 0) / slackTotal) * overflow);
+    }
+  }
+  return widths;
 }

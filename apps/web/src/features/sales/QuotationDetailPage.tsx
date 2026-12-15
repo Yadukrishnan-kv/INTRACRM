@@ -44,6 +44,7 @@ type Dialog =
   | { kind: 'status'; status: string }
   | { kind: 'delete' }
   | { kind: 'deleteLine'; line: QuotationItem }
+  | { kind: 'revertWon' }
   | null;
 
 export function QuotationDetailPage() {
@@ -104,6 +105,7 @@ function QuotationDetail({ q }: { q: Quotation }) {
     invalidate,
     onSuccess: () => navigate('/quotations', { replace: true }),
   });
+  const revertWon = useApiMutation(() => salesApi.revertWonQuotation(q.id, { version: q.version }), opts('Reverted to Approved'));
   const deleteLine = useApiMutation(
     (line: QuotationItem) =>
       salesApi.updateQuotation(q.id, {
@@ -120,9 +122,11 @@ function QuotationDetail({ q }: { q: Quotation }) {
   });
 
   const canManageWon = can(P.quotationManageWon);
+  const canViewMargin = can(P.quotationViewMargin);
   const canEdit = isDraft(q) && can(P.quotationCreate);
   const canRevise = (isEditable(q) || (q.status === 'won' && canManageWon)) && !isDraft(q) && can(P.quotationCreate);
   const canDeleteWon = q.status === 'won' && canManageWon && can(P.quotationDelete);
+  const canRevertWon = q.status === 'won' && canManageWon;
   const canSend = can(P.quotationSend);
   const next = can(P.quotationAccept) ? statusActions(q) : [];
   const canIssueWarranty = can(P.warrantyCreate) && (q.status === 'approved' || q.status === 'won');
@@ -161,7 +165,7 @@ function QuotationDetail({ q }: { q: Quotation }) {
       setPdfDownloading(false);
     }
   };
-  const busy = send.isPending || followUp.isPending || status.isPending || remove.isPending || deleteLine.isPending;
+  const busy = send.isPending || followUp.isPending || status.isPending || remove.isPending || deleteLine.isPending || revertWon.isPending;
   const currentIndex = QUOTATION_STATUSES.indexOf(q.status as (typeof QUOTATION_STATUSES)[number]);
 
   return (
@@ -215,6 +219,11 @@ function QuotationDetail({ q }: { q: Quotation }) {
               <Link className="btn btn-ghost" to={`/quotations/${q.id}/edit`}>
                 Revise quotation
               </Link>
+            ) : null}
+            {canRevertWon ? (
+              <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => setDialog({ kind: 'revertWon' })}>
+                Revert Won
+              </button>
             ) : null}
             {canDeleteWon ? (
               <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => setDialog({ kind: 'delete' })}>
@@ -482,7 +491,7 @@ function QuotationDetail({ q }: { q: Quotation }) {
               <dd>−{formatMoney(q.discountMinor, q.currency)}</dd>
               <dt>{q.gstInclusive ? 'GST (included)' : 'GST'}</dt>
               <dd>{formatMoney(q.taxMinor, q.currency)}</dd>
-              {q.items.some((i) => i.vendorPriceMinor != null) ? (
+              {canViewMargin && q.items.some((i) => i.vendorPriceMinor != null) ? (
                 <>
                   <dt>Profit after discount (internal)</dt>
                   <dd>{formatMoney(q.profitMinor, q.currency)}</dd>
@@ -585,6 +594,16 @@ function QuotationDetail({ q }: { q: Quotation }) {
         onConfirm={() => dialog?.kind === 'status' && status.mutate({ status: dialog.status })}
       />
       <ConfirmModal
+        open={dialog?.kind === 'revertWon'}
+        title="Revert Won"
+        message={`Move ${q.quotationNumber} back to Approved and remove its auto-created invoice/order? This is blocked if a payment has already been recorded against it.`}
+        confirmLabel="Revert"
+        danger
+        busy={revertWon.isPending}
+        onClose={close}
+        onConfirm={() => revertWon.mutate(undefined)}
+      />
+      <ConfirmModal
         open={dialog?.kind === 'delete'}
         title="Delete quotation"
         message={
@@ -622,6 +641,7 @@ function QuotationDetail({ q }: { q: Quotation }) {
         onClose={() => setPdfOptionsOpen(false)}
         onDownload={downloadPdfWithOptions}
         busy={pdfDownloading}
+        canViewMargin={canViewMargin}
       />
     </>
   );

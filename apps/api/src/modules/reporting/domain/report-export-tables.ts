@@ -244,6 +244,54 @@ export function performanceExportDocument(view: PerformanceExportView): ExportDo
   };
 }
 
+export type LeaderboardExportView = {
+  generatedAt: string;
+  period: { label: string };
+  basis: 'sales' | 'billing';
+  standings: StaffPerformanceView[];
+};
+
+export function leaderboardExportDocument(view: LeaderboardExportView): ExportDocument {
+  const achievedLabel = view.basis === 'billing' ? 'Billed' : 'Achieved';
+  const pctLabel = view.basis === 'billing' ? 'Billing %' : 'Sales %';
+  return {
+    title: `Target & achievement — ${view.period.label}`,
+    fileStem: 'target-achievement',
+    generatedAt: view.generatedAt,
+    tables: [
+      {
+        name: 'Staff standings',
+        headers: [
+          'Rank',
+          'Staff',
+          'Designation',
+          'Team',
+          'Target',
+          achievedLabel,
+          pctLabel,
+          'Lead conv.',
+          'Follow-ups',
+          'Quotation conv.',
+          'Score',
+        ],
+        rows: view.standings.map((row) => [
+          cell(row.rank),
+          row.name,
+          row.designation ?? '',
+          row.teamName ?? '',
+          row.salesTargetMinor == null ? '' : rupees(row.salesTargetMinor),
+          rupees(row.revenueMinor),
+          percent(row.salesAchievementBps),
+          percent(row.leadConversionBps),
+          percent(row.followUpCompletionBps),
+          percent(row.quotationConversionBps),
+          percent(row.scoreBps),
+        ]),
+      },
+    ],
+  };
+}
+
 export type AnalyticsExportView = {
   generatedAt: string;
   today: string;

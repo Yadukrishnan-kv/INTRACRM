@@ -21,6 +21,7 @@ class ReportExportButton extends ConsumerStatefulWidget {
     this.periodType,
     this.range,
     this.dateMode = ReportDateMode.instant,
+    this.extraQuery,
   });
 
   final String dataset;
@@ -29,6 +30,9 @@ class ReportExportButton extends ConsumerStatefulWidget {
   /// Date range applied on the page; exported with the same from/to.
   final ReportDateRange? range;
   final ReportDateMode dateMode;
+
+  /// Extra dataset-specific query params (e.g. leaderboard's `basis`/`teamId`).
+  final Map<String, String>? extraQuery;
 
   @override
   ConsumerState<ReportExportButton> createState() => _ReportExportButtonState();
@@ -45,6 +49,7 @@ class _ReportExportButtonState extends ConsumerState<ReportExportButton> {
       periodType: widget.periodType,
       range: widget.range,
       dateMode: widget.dateMode,
+      extraQuery: widget.extraQuery,
     );
     if (!mounted) {
       return;

@@ -334,6 +334,33 @@ class _QuotationDetailPageState extends ConsumerState<QuotationDetailPage> {
     }
   }
 
+  Future<void> _revertWon() async {
+    final item = _item;
+    if (item == null) {
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: const Text(AppStrings.revertWon),
+          content: Text(
+            'Move ${item.quotationNumber} back to Approved and remove its auto-created invoice/order? '
+            'This is blocked if a payment has already been recorded against it.',
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+            FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Revert')),
+          ],
+        );
+      },
+    );
+    if (confirmed != true) {
+      return;
+    }
+    await _run(() => ref.read(quotationApiProvider).revertWon(id: item.id, version: item.version));
+  }
+
   Future<void> _changeStatus(String status) async {
     final item = _item;
     if (item == null) {
@@ -613,6 +640,13 @@ class _QuotationDetailPageState extends ConsumerState<QuotationDetailPage> {
                 await context.push(AppRoutes.accountRecordPaymentPath(_invoice!.id));
                 await _reload();
               },
+            ),
+            const SizedBox(height: AppSpacing.sm),
+          ],
+          if (!_busy && item.status == QuotationStatuses.won && user?.canManageWonQuotation == true) ...[
+            AppButton(
+              label: AppStrings.revertWon,
+              onPressed: _revertWon,
             ),
             const SizedBox(height: AppSpacing.sm),
           ],
