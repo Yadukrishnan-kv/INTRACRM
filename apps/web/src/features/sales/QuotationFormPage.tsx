@@ -127,10 +127,17 @@ function QuotationForm({
   const [message, setMessage] = useState<string | null>(null);
   const { me, can } = useAuth();
   const staff = useQuery({ queryKey: salesKeys.staffLookup, queryFn: salesApi.staffLookup, staleTime: 5 * 60_000 });
-  const [assignedTo, setAssignedTo] = useState(() => existing?.assignedToMembershipId ?? '');
-  useEffect(() => {
-    if (!existing && !assignedTo && me?.membershipId) setAssignedTo(me.membershipId);
-  }, [existing, assignedTo, me]);
+  // "Staff Name" is the staff member dealing with this customer (the lead's owner), not
+  // necessarily whoever is typing up the quotation — so it defaults to the lead's owner,
+  // falling back to the current user only once we know the lead has none. The ref tracks
+  // whether the dropdown still holds an auto-picked value, so switching leads keeps
+  // re-defaulting it, but a manual selection by the user is never overwritten.
+  const [assignedTo, setAssignedToState] = useState(() => existing?.assignedToMembershipId ?? '');
+  const assignedToIsAuto = useRef(true);
+  const setAssignedTo = (value: string) => {
+    assignedToIsAuto.current = false;
+    setAssignedToState(value);
+  };
 
   const set = <K extends keyof Header>(key: K, value: Header[K]) => setHeader((h) => ({ ...h, [key]: value }));
   const setLine = (key: string, patch: Partial<QuotationLineDraft>) =>
@@ -287,6 +294,13 @@ function QuotationForm({
     enabled: !!header.leadId,
   });
   useEffect(() => {
+    if (existing || !assignedToIsAuto.current) return;
+    if (header.leadId && lead.isLoading) return;
+    const preferred = lead.data?.ownerMembershipId || me?.membershipId || '';
+    if (preferred && preferred !== assignedTo) setAssignedToState(preferred);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [existing, header.leadId, lead.isLoading, lead.data?.ownerMembershipId, me]);
+  useEffect(() => {
     // Editing never lets the user change the lead, so there is nothing new to sync here.
     if (existing) return;
     syncTerms(lines);
@@ -388,10 +402,10 @@ function QuotationForm({
               <LeadPicker value={header.leadId} onChange={(v) => set('leadId', v)} error={fieldErrors.leadId} required label="Related Lead" />
             )}
             <div className="field">
-              <span>Prepared By</span>
+              <span>Staff Name</span>
               <div className="quote-icon-input">
                 <span aria-hidden>🧑</span>
-                <select value={assignedTo} onChange={(e) => setAssignedTo(e.target.value)} aria-label="Prepared by">
+                <select value={assignedTo} onChange={(e) => setAssignedTo(e.target.value)} aria-label="Staff name">
                   <option value="">{staff.isLoading ? 'Loading…' : 'Unassigned'}</option>
                   {(staff.data ?? []).map((s) => (
                     <option key={s.id} value={s.id}>

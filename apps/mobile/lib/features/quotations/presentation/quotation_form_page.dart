@@ -159,6 +159,11 @@ class _QuotationFormPageState extends ConsumerState<QuotationFormPage> {
   final _discount = TextEditingController();
   String? _leadId;
   String? _assignedTo;
+
+  /// Whether `_assignedTo` still holds an auto-picked value (the lead's owner, or the
+  /// current user as a fallback) rather than one the staff member chose manually —
+  /// so picking a different lead keeps re-defaulting it, but a manual choice sticks.
+  bool _assignedToIsAuto = true;
   DateTime? _validUntil;
   DateTime? _expectedClose;
   var _saving = false;
@@ -186,11 +191,17 @@ class _QuotationFormPageState extends ConsumerState<QuotationFormPage> {
   void initState() {
     super.initState();
     _leadId = widget.leadId;
-    if (widget.quotationId == null) {
-      _assignedTo = ref.read(authControllerProvider).user?.membershipId;
-    }
     Future.microtask(() async {
       await ref.read(leadListControllerProvider.notifier).refresh();
+      if (!mounted) {
+        return;
+      }
+      if (widget.quotationId == null) {
+        // "Staff Name" is whoever is dealing with this customer (the lead's owner),
+        // not necessarily whoever is creating the quotation — fall back to the
+        // current user only if the lead has no owner.
+        _assignedTo = _selectedLead?.ownerMembershipId ?? ref.read(authControllerProvider).user?.membershipId;
+      }
       final catalog = await ref.read(quotationApiProvider).catalog();
       if (!mounted) {
         return;
@@ -217,6 +228,7 @@ class _QuotationFormPageState extends ConsumerState<QuotationFormPage> {
           _termsAuto = _terms.text;
           _leadId = quote.leadId;
           _assignedTo = quote.assignedToMembershipId;
+          _assignedToIsAuto = false;
           _validUntil = DateTime.tryParse(quote.validUntilOn ?? '');
           _expectedClose = DateTime.tryParse(quote.expectedCloseOn ?? '');
           _version = quote.version;
@@ -718,6 +730,9 @@ class _QuotationFormPageState extends ConsumerState<QuotationFormPage> {
                           _leadId = value;
                           _syncTerms();
                           _syncSpecs();
+                          if (_assignedToIsAuto) {
+                            _assignedTo = _selectedLead?.ownerMembershipId ?? ref.read(authControllerProvider).user?.membershipId;
+                          }
                         }),
                   ),
                 const SizedBox(height: AppSpacing.md),
@@ -726,12 +741,15 @@ class _QuotationFormPageState extends ConsumerState<QuotationFormPage> {
                 DropdownButtonFormField<String>(
                   initialValue: _assignedTo,
                   isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Assigned to'),
+                  decoration: const InputDecoration(labelText: 'Staff Name'),
                   items: [
                     for (final member in ref.watch(quotationStaffOptionsProvider).asData?.value ?? const <StaffMember>[])
                       DropdownMenuItem(value: member.id, child: Text(member.fullName)),
                   ],
-                  onChanged: (value) => setState(() => _assignedTo = value),
+                  onChanged: (value) => setState(() {
+                        _assignedToIsAuto = false;
+                        _assignedTo = value;
+                      }),
                 ),
                 ListTile(
                   contentPadding: EdgeInsets.zero,

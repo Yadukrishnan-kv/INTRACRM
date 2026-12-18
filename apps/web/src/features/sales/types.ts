@@ -330,6 +330,8 @@ export type LeadOption = {
   productCategoryId?: string | null;
   productCategoryTermsText?: string | null;
   productCategorySpecTemplate?: Array<{ label: string; value: string }>;
+  ownerMembershipId?: string | null;
+  ownerName?: string | null;
 };
 
 export type StaffLookup = { id: string; fullName: string; designation: string | null };

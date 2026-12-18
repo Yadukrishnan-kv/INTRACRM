@@ -257,7 +257,8 @@ export async function buildQuotationPdf(input: QuotationPdfInput): Promise<Buffe
     const rightX2 = midX + profitW;
     cell(X, y, BANK_W, boxH);
     cell(X + BANK_W, y, SIGNATURE_W, boxH);
-    const bank = [company, ...input.settings.bankDetails.split('\n').map((l) => l.trim()).filter(Boolean)];
+    const bankLines = input.settings.bankDetails.split('\n').map((l) => l.trim()).filter(Boolean);
+    const bank = bankLines[0]?.toLowerCase() === company.toLowerCase() ? bankLines : [company, ...bankLines];
     text(bank[0] ?? '', X, y + 20, BANK_W, { bold: true, align: 'center', size: 7.5 });
     text(bank.slice(1).join('\n'), X, y + 33, BANK_W, { align: 'center', size: 7 });
     text(`For ${company}`, X + BANK_W, y + 14, SIGNATURE_W, { align: 'center', size: 8, bold: true });
@@ -347,14 +348,19 @@ export async function buildQuotationPdf(input: QuotationPdfInput): Promise<Buffe
     }
 
     // Terms + footer
-    const terms = (q.terms ?? '').split('\n').map((l) => l.trim()).filter(Boolean);
+    const HEADING_RE = /^terms\s*(&|and)\s*conditions\.?$/i;
+    const terms = (q.terms ?? '')
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean)
+      .filter((l) => !HEADING_RE.test(l.replace(/^[\d.)\s]+/, '')));
     if (terms.length) {
       doc.font('Helvetica').fontSize(6.5);
-      const body = terms.map((t, i) => (/^\d+[.)]/.test(t) ? t : `${i + 1}. ${t}`)).join('\n');
+      const body = terms.map((t) => (/^[•\-]/.test(t) ? t : `• ${t}`)).join('\n');
       const h = doc.heightOfString(body, { width: W - 8 }) + 22;
       ensure(h + 24);
       cell(X, y, W, h);
-      text('TERMS AND CONDITIONS', X + 2, y + 4, W, { bold: true, size: 7 });
+      text('TERMS & CONDITIONS', X + 2, y + 4, W, { bold: true, size: 7 });
       text(body, X + 2, y + 14, W - 4, { size: 6.5 });
       y += h;
     }
@@ -363,7 +369,10 @@ export async function buildQuotationPdf(input: QuotationPdfInput): Promise<Buffe
       const h = 28;
       cell(X, y, W, h);
       text(company, X, y + 5, W, { bold: true, color: TEAL, align: 'center', size: 8 });
-      text(input.settings.address, X, y + 16, W, { align: 'center', size: 6.5 });
+      const addressLines = input.settings.address.split('\n').map((l) => l.trim()).filter(Boolean);
+      const address =
+        addressLines[0]?.toLowerCase() === company.toLowerCase() ? addressLines.slice(1).join('\n') : input.settings.address;
+      text(address, X, y + 16, W, { align: 'center', size: 6.5 });
     }
     doc.end();
   });
